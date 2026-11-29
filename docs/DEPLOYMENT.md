@@ -1,47 +1,101 @@
 # GitHub and Firebase deployment
 
-## Decisions still needed
+## Confirmed project and current state
 
-- GitHub repository: https://github.com/theeray/hwchess (confirmed).
-- Firebase account/project selection. Preferred Hosting site ID is `hwchess`; availability is unverified. Do not reuse the existing TAD projects.
-- Owner selection of billing and database/storage location before provisioning. Cloud Functions and Storage may require billing; nothing has been enabled or charged by this build.
-- Administrator activation for Eric, Yohan, and Dan Batson. Their identities must be verified in the selected Firebase project; personal contacts are intentionally not recorded in this public repository.
+- Source: https://github.com/theeray/hwchess.
+- Firebase project: **hwchess-ad447**, managed with the Digital Corps Google account.
+- Existing live Hosting site: https://hwchess-ad447.web.app.
+- **hwchess.web.app is not in use.** Do not create, reserve, or switch to that site during this update.
+- A commit in GitHub does not publish the website. A successful Hosting deployment is required for source changes to reach the live site.
+- `public/firebase-config.js` currently sets `window.HEADWATERS_FIREBASE = null`. Registration, cloud records, and administrator controls remain disconnected until the backend is configured and deployed.
+- Authorized administrators pending activation and access verification: **Eric Carlson, Dan Batson, Yohan, and Chris Maloney**. Keep their personal sign-in contacts out of this public repository.
 
-## Firebase setup
+## Publish the public website
 
-1. Authenticate using `npx -y firebase-tools@latest login` on a trusted machine. Never place credentials in source or chat.
-2. Select the dedicated project explicitly with `--project PROJECT_ID`. Use Standard edition Cloud Firestore for this implementation. Confirm the production edition before running database operations; the local test database was Standard.
-3. Enable email/password and Phone Authentication, choose password policy, configure the SMS region policy (United States for the initial club setup), and add the actual Hosting domains to authorized domains. Configure the verification/password-reset email sender and templates.
-4. Create the web app and put its public Firebase config object in `public/firebase-config.js` as `window.HEADWATERS_FIREBASE = { ... };`. Client config is public; service-account credentials are not.
-5. Enable the default Firestore database, Storage bucket, and Functions services in the chosen project. Functions are configured for `us-central1`. If a different region is chosen, update both backend options and `src/cloud.js`.
-6. Keep Firestore/Storage access controlled by the included rules. Storage rules consult the parent Firestore album/photo documents. Enable the requested cross-service rules permission during deployment.
-7. Configure the Storage bucket CORS policy for the actual Hosting origins using `docs/storage-cors.example.json`; replace origins if the final site name differs. The app uses authenticated blob reads, not public permanent download tokens.
-8. Run the complete emulator suite and production build, then deploy rules, indexes, Functions, and Hosting to the explicit project:
+Use Node.js 22 and an authenticated Firebase CLI or the Firebase console's Cloud Shell. From an up-to-date checkout, run:
+
+```sh
+bash scripts/deploy-hosting.sh
+```
+
+The helper resolves the repository location from its own path, runs `npm ci` and `npm run build`, then publishes only Hosting:
+
+```sh
+npx -y firebase-tools@latest deploy --project hwchess-ad447 --only hosting --non-interactive
+```
+
+It does not update Git, create another Hosting site, activate administrator claims, or provision backend services. Review local changes before updating an existing checkout; the helper does not reset or overwrite the working tree.
+
+After deployment, open https://hwchess-ad447.web.app and check the February 28, 2027 event, the 1–5 pm time, and Dan Batson's name on Home and Visit. Reload the page if it was already open.
+
+### Cloud Shell from the Firebase console
+
+1. Open https://console.firebase.google.com/project/hwchess-ad447/overview using the Digital Corps account.
+2. Open the console's **Cloud Shell** terminal. Google manages authentication there; use its authorization prompt if shown. No authorization code or credential needs to be copied into chat.
+3. In Cloud Shell, clone the repository into a new directory and run the helper:
+
+```sh
+git clone https://github.com/theeray/hwchess.git hwchess-redeploy
+cd hwchess-redeploy
+bash scripts/deploy-hosting.sh
+```
+
+If `hwchess-redeploy` already exists, choose another unused directory name or review and update that checkout before running the helper. Do not delete, reset, or overwrite existing work to deploy.
+
+Start Cloud Shell from the Firebase console rather than a repository-cloning `cloudshell_git_repo` link. Such links can open an isolated environment without the account credentials needed to deploy.
+
+Google's reference: [Cloud Shell in the Firebase console](https://firebase.google.com/docs/cloud-shell).
+
+### Local authentication
+
+On a trusted computer, authenticate with:
+
+```sh
+npx -y firebase-tools@latest login
+```
+
+Use `--no-localhost` only when a remote login is needed and its final code can be entered directly into the CLI. Never place credentials or authorization codes in source control or chat. Run the Hosting helper after authentication succeeds.
+
+## Backend activation
+
+Hosting updates can be published while the backend remains disconnected. The following is a separate setup workflow; confirm billing and database/storage location before provisioning services.
+
+1. Inspect the existing `hwchess-ad447` project before creating any resources. Use Standard edition Cloud Firestore for this implementation; confirm the production edition before database operations.
+2. Enable the intended sign-in providers and configure their policies. Email accounts require verification. Phone Authentication requires the intended SMS region policy and authorized Hosting domain; no SMS is sent until a user requests a code and completes reCAPTCHA.
+3. Configure verification and password-reset email sender/templates. Create or retrieve the web app's public Firebase config and put it in `public/firebase-config.js`. Client config is public; service-account credentials are not.
+4. Configure Firestore, Storage, and Functions as needed. Functions use `us-central1`; update both backend options and `src/cloud.js` if a different region is chosen.
+5. Deploy the included rules and indexes with the backend. Storage rules consult parent Firestore album/photo documents; enable the required cross-service rules permission during deployment. Configure bucket CORS from `docs/storage-cors.example.json` for the actual Hosting origins. Photo reads use authenticated blobs, not permanent public download tokens.
+6. Run the complete emulator checks before the backend deployment:
 
 ```sh
 npm ci
 npm --prefix functions ci
 npm test
 npm run build
-npx -y firebase-tools@latest deploy --project PROJECT_ID --only firestore,storage,functions,hosting
+npx -y firebase-tools@latest emulators:exec --project demo-headwaters --only auth,firestore,storage,functions 'node --test tests/rules.test.js && node --test functions/integration.test.mjs'
 ```
 
-The checked-in `firebase.json` uses the selected project's default Hosting site. If `hwchess` is a secondary Hosting site in another project, configure an explicit Hosting target and map it to that site before deploying. Neither the hostname nor a project ID has been preselected in this source.
-
-## Administrator setup
-
-Eric's verified address is `eric.carlson.2@bemidjistate.edu`. Email administrators must register and verify their exact email addresses first. Phone administrators must sign in through the SMS code flow and submit a membership application first. No SMS is sent until the account holder requests a code and completes reCAPTCHA. Using Application Default Credentials for the chosen project, run:
+After the project setup is complete and backend deployment is authorized:
 
 ```sh
-node functions/bootstrap-admin.mjs PROJECT_ID eric.carlson.2@bemidjistate.edu
+npx -y firebase-tools@latest deploy --project hwchess-ad447 --only firestore,storage,functions,hosting
 ```
 
-Repeat with each authorized administrator’s verified email or E.164 phone number (country code included). Keep the actual contact values out of source control. This script checks the registered account and disabled status before granting a custom admin claim. Email accounts need verified email. Phone accounts need a server-recorded membership application from a completed Firebase phone sign-in matching that exact number. It sends no invitation. Sign out and back in after granting the claim. Admins who also want to play member games should submit and approve their membership application.
+## Administrator activation
 
-## Launch acceptance
+Activate **Eric Carlson, Dan Batson, Yohan, and Chris Maloney** only for their exact verified sign-in identities. Email administrators must register and verify their email first. Phone administrators must complete SMS sign-in and submit a membership application first.
 
-Before public launch, test two real non-admin accounts in a preview/staging environment: email verification, pending approval, admin review, member challenges, realtime moves, clocks and a completed result. Confirm a nonmember cannot read private games or member contact details. Test admin album uploads and published/hidden visibility against the deployed bucket, including CORS. Verify Eric, Yohan, and Dan’s access independently. Test phone sign-in on a real authorized HTTPS domain; local emulator tests do not send real SMS. Check all event details and obtain final approval for any additional sponsors.
+Using Application Default Credentials for **hwchess-ad447**, install the Functions dependencies and run the bootstrap helper for each authorized administrator:
 
-## GitHub
+```sh
+npm --prefix functions ci
+node functions/bootstrap-admin.mjs hwchess-ad447 VERIFIED_EMAIL_OR_E164_PHONE
+```
 
-The source is maintained at https://github.com/theeray/hwchess. `.github/workflows/verify.yml` runs unit tests, the build, and the complete Firebase emulator checks. There is no automatic deployment workflow and no embedded credential. Configure deployment only after the Firebase project is confirmed.
+Replace the final argument with that administrator's verified identity; do not commit personal contacts to source. The helper checks the registered account and disabled status before granting a custom admin claim. Email accounts need verified email. Phone accounts need a server-recorded membership application from a completed Firebase phone sign-in matching the exact number. It sends no invitation and creates no user account. Sign out and back in after granting the claim. Administrators who also want to play member games should submit and approve their membership application.
+
+Before declaring account features live, independently verify all four administrators' access. Test two real non-admin accounts: email verification, pending approval, admin review, member challenges, realtime moves, clocks, and completed results. Confirm nonmembers cannot read private games or contact details. Verify published/hidden album and photo access against the deployed rules and bucket, including CORS. Test phone sign-in on the actual authorized HTTPS domain; emulator tests send no real SMS.
+
+## GitHub verification
+
+`.github/workflows/verify.yml` runs unit tests, the build, and the complete Firebase emulator checks. It does not publish to Hosting. No automatic deployment workflow or deployment credential is embedded in the repository.

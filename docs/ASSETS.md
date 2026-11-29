@@ -19,4 +19,4 @@
 - User-supplied Facebook event: https://facebook.com/events/s/headwaters-chess-club/2067195710668999/
 - BSU TAD: https://www.bemidjistate.edu/academics/technology-art-design/
 
-November 22, 2026, 1–5 pm is the requested upcoming event. The older May 31 poster's entry fees and prizes were not carried into this event. Watermark is not displayed while its approval is pending.
+February 28, 2027, 1–5 pm is the requested upcoming event. The older May 31 poster's entry fees and prizes were not carried into this event. Watermark is not displayed while its approval is pending.
