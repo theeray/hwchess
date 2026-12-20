@@ -1,6 +1,6 @@
 import {pieceIcon} from './pieces.js';
 import {legalMove,moveUci,promotionRequest,promotionUci,currentGameMatches} from './play-rules.js';
-import {loadNahoyModel,nahoyModelStatus} from './nahoy.js';
+import {loadNahoyModel,nahoyModelStatus,describeNahoyModel} from './nahoy.js';
 import {randomId} from '../functions/engine.js';
 import {Chess} from 'chess.js';import {ComputerOpponent} from './stockfish.js';import {loadOpenings,identifyOpening,recommendOpenings} from './openings.js';import * as cloud from './cloud.js';import {remainingMs,MODES} from '../functions/game-core.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const asset=p=>import.meta.env.BASE_URL+p.replace(/^\//,'');
@@ -20,7 +20,7 @@ export async function mountPlay(page,id,onNotice){cleanupPlay();const token=gene
  if(page==='dashboard')await mountDashboard();
  if(page==='game'){if(!isMember()){container.innerHTML=memberGate();return;}unsubs.push(cloud.watchMemberGame(id,g=>{current=g;chess=new Chess();if(g.pgn)chess.loadPgn(g.pgn);flipped=g.blackUid===cloud.session.user.uid;selected=null;promotion=null;busy=false;renderBoard();},e=>notify(e.message,true)));clockTimer=setInterval(updateClocks,500);}
 }
-function isMember(){return cloud.session.configured&&cloud.session.user?.emailVerified&&cloud.session.member?.status==='approved';}
+function isMember(){return cloud.session.configured&&cloud.session.verified&&cloud.session.member?.status==='approved';}
 function memberGate(){return `<div class="paper-panel narrow"><h3>Your club membership opens this door.</h3><p>${cloud.session.configured?'Sign in with an approved membership to challenge other members and sync your game history.':'Live member play will open when the club’s account service is connected. You can already play the club’s computer opponents.'}</p><div class="actions"><a class="button" href="#join">Membership ↗</a><a class="text-link" href="#play">Play a computer opponent ↗</a></div></div>`;}
 function activeColor(){return current.type==='computer'?current.humanColor:current.whiteUid===cloud.session.user?.uid?'w':'b';}
 function statusText(){if(current.status==='completed'){if(current.type==='computer')return current.result==='win'?'You won!':current.result==='loss'?`${bots[current.bot].name} wins.`:'Game drawn.';return current.winnerUid?`${current.winnerUid===current.whiteUid?current.whiteName:current.blackName} wins.`:'Game drawn.';}if(busy)return `${current.type==='computer'?bots[current.bot].name:'The board'} is thinking…`;if(chess.isCheck())return `${chess.turn()===activeColor()?'You are':"Your opponent is"} in check.`;return chess.turn()===activeColor()?'Your move.':'Waiting for your opponent.';}
@@ -32,7 +32,7 @@ function promotionDialogMarkup(){return `<dialog class="promotion-dialog" id="pa
 function closePromotionDialog(){const dialog=container?.querySelector('#pawn-promotion');if(dialog?.open)dialog.close();}
 function showPromotionDialog(){if(!promotion)return;const dialog=container.querySelector('#pawn-promotion');if(!dialog)return;dialog.addEventListener('cancel',event=>{event.preventDefault();cancelPromotion();});dialog.showModal();dialog.querySelector('[data-promote]')?.focus();}
 function cancelPromotion(){if(!promotion)return;const from=promotion.from;closePromotionDialog();promotion=null;selected=from;renderBoard();container?.querySelector(`[data-square="${from}"]`)?.focus();}
-function nahoyDescription(){const status=nahoyModelStatus(nahoyModel);return `Unrated, experimental style model based on ${status.gameCount} public Chess.com games from the past 12 months. It imitates recorded choices and learned habits; it does not reproduce Yohan’s judgment. Not affiliated with Chess.com.`;}
+function nahoyDescription(){return esc(describeNahoyModel(nahoyModel));}
 async function chooseSquare(square){if(busy||promotion||current.status!=='active'||chess.turn()!==activeColor())return;const piece=chess.get(square);if(selected){const choices=chess.moves({square:selected,verbose:true}).filter(move=>move.to===square);if(choices.length){const request=promotionRequest(chess,selected,square);if(request){promotion=request;renderBoard();return;}await makeMove(selected+square);return;}}selected=piece?.color===activeColor()?square:null;renderBoard();}
 async function makeMove(uci){
  if(busy||!current||current.status!=='active'||chess.turn()!==activeColor())return;

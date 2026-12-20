@@ -181,6 +181,18 @@ export function nahoyModelStatus(model, { now = new Date() } = {}) {
   } catch (error) { return { ready: false, reason: error.message, gameCount: 0, phaseCounts: { opening: 0, middlegame: 0, endgame: 0 } }; }
 }
 
+/** Plain text for the play screen, recalculated against the same rolling cutoff as move selection. */
+export function describeNahoyModel(model, { now = new Date(), timeZone = 'America/Chicago' } = {}) {
+  const status = nahoyModelStatus(model, { now });
+  if (!status.ready) return status.reason || 'Nahoy’s game profile is unavailable.';
+  const dates = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone });
+  const date = value => dates.format(new Date(value));
+  const freshness = status.needsRefresh
+    ? 'This profile is over 30 days old; it needs a refresh to include newer games.'
+    : 'Newer games are included when the profile is refreshed.';
+  return `Source: ${status.username} on Chess.com. Model imported ${date(status.generatedAt)}. ${status.gameCount.toLocaleString('en-US')} eligible completed public ${status.gameCount === 1 ? 'game' : 'games'}, from ${date(status.from)} through ${date(status.to)}. ${freshness} Only games still within the rolling past 12 months are used. Unrated, experimental style imitation; it does not reproduce Yohan’s judgment. Not affiliated with Chess.com.`;
+}
+
 export async function decodeNahoyModel(payload) {
   if (payload?.encoding !== 'gzip-base64') return payload;
   if (typeof DecompressionStream !== 'function') throw new Error('Nahoy needs a browser with compressed-profile support. Please update your browser.');

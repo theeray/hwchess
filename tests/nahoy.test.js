@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess } from 'chess.js';
 import { gzipSync } from 'node:zlib';
-import { buildNahoyModel, compactNahoyModel, decodeNahoyModel, rollingYearStart, positionKey, nahoyPhase, nahoyMoveFeatures, nahoyModelStatus, selectNahoyMove, loadNahoyModel } from '../src/nahoy.js';
+import { buildNahoyModel, compactNahoyModel, decodeNahoyModel, rollingYearStart, positionKey, nahoyPhase, nahoyMoveFeatures, nahoyModelStatus, describeNahoyModel, selectNahoyMove, loadNahoyModel } from '../src/nahoy.js';
 
 const now = new Date('2026-12-20T12:00:00Z');
 const cutoff = new Date('2025-12-20T12:00:00Z').getTime() / 1000;
@@ -116,4 +116,28 @@ test('book cap preserves all accepted games and phase statistics; compressed dow
   const loaded = await loadNahoyModel({ now, fetcher: async () => ({ ok: true, json: async () => envelope }) });
   assert.equal(nahoyModelStatus(loaded, { now }).gameCount, 2);
   await assert.rejects(decodeNahoyModel({ encoding: 'gzip-base64', data: 'invalid' }), /could not be read/);
+});
+
+
+test('profile description reports actual eligible dates and count after samples expire', () => {
+  const model = buildNahoyModel([
+    record({ endedAt: cutoff, url: 'boundary' }), record({ endedAt: end, url: 'recent' })
+  ], 'Yoham_123', { now });
+  const initial = describeNahoyModel(model, { now });
+  assert.match(initial, /Source: Yoham_123 on Chess\.com/);
+  assert.match(initial, /Model imported Dec 20, 2026/);
+  assert.match(initial, /2 eligible completed public games, from Dec 20, 2025 through Dec 20, 2026/);
+  const later = describeNahoyModel(model, { now: new Date(now.getTime() + 1000) });
+  assert.match(later, /1 eligible completed public game, from Dec 20, 2026 through Dec 20, 2026/);
+  assert.doesNotMatch(later, /Dec 20, 2025/);
+  assert.match(later, /rolling past 12 months/);
+});
+
+test('profile freshness is shown only after 30 days and unavailable profiles never claim a sample', () => {
+  const model = buildNahoyModel([record()], 'Yoham_123', { now });
+  const boundary = new Date(now.getTime() + 30 * 86400000);
+  assert.doesNotMatch(describeNahoyModel(model, { now: boundary }), /over 30 days old/);
+  assert.match(describeNahoyModel(model, { now: new Date(boundary.getTime() + 1) }), /over 30 days old.*refresh/);
+  assert.match(describeNahoyModel(model, { now: new Date('2028-01-01') }), /needs completed games from the past 12 months/);
+  assert.doesNotMatch(describeNahoyModel(null, { now }), /eligible completed public games|Model imported/);
 });
