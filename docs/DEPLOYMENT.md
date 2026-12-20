@@ -67,6 +67,8 @@ Hosting updates can be published while the backend remains disconnected. The fol
 5. Deploy the included rules and indexes with the backend. Storage rules consult parent Firestore album/photo documents; enable the required cross-service rules permission during deployment. Configure bucket CORS from `docs/storage-cors.example.json` for the actual Hosting origins. Photo reads use authenticated blobs, not permanent public download tokens.
 6. Run the complete emulator checks before the backend deployment:
 
+Use Node.js 22 and Java 25 or newer for the latest Firebase CLI's emulators.
+
 ```sh
 npm ci
 npm --prefix functions ci
@@ -99,3 +101,9 @@ Before declaring account features live, independently verify all four administra
 ## GitHub verification
 
 `.github/workflows/verify.yml` runs unit tests, the build, and the complete Firebase emulator checks. It does not publish to Hosting. No automatic deployment workflow or deployment credential is embedded in the repository.
+
+## Swiss and Nahoy update
+
+Hosting publishes the brighter board, promotion dialog, easier computer levels, Nahoy model and browser demos. Actual club Swiss tournaments also require deployment of the updated Functions codebase; a Hosting-only release cannot teach an older backend the new format/actions. Keep the frontend and Functions revisions together when activating the backend. Do not provision services or change billing as part of a Hosting-only content update. The existing configuration remains disconnected until backend setup is completed.
+
+Rebuild Nahoy before publishing newer games with `npm run build:nahoy -- Yoham_123`; the browser removes individual games as they age out of the rolling year even between refreshes. The model is a statistical style profile with engine fallback, not a replica of Yohan’s judgment. See `docs/NAHOY.md`.

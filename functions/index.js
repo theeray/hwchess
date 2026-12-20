@@ -21,7 +21,7 @@ export const reviewMember=callable(async req=>{
  await db.runTransaction(async tx=>{const ref=db.doc(`members/${uid}`),old=await tx.get(ref);assert(old.exists,'Member not found.');tx.update(ref,{status,updatedAt:FieldValue.serverTimestamp()});if(status==='approved')tx.set(db.doc(`memberDirectory/${uid}`),{displayName:old.data().displayName,active:true});else tx.set(db.doc(`memberDirectory/${uid}`),{displayName:old.data().displayName,active:false});audit(tx,auth,`member:${status}`,uid);});return {ok:true};
 });
 export const createTournament=callable(async req=>{
- const auth=await admin(req);v.object(req.data,['title','date','division']);const ref=db.collection('tournaments').doc(),t=makeTournament({...req.data,id:ref.id});
+ const auth=await admin(req);v.object(req.data,['title','date','division','format','roundCount']);const ref=db.collection('tournaments').doc(),t=makeTournament({...req.data,id:ref.id});
  await db.runTransaction(async tx=>{tx.create(ref,{...t,createdBy:auth.uid,updatedAt:FieldValue.serverTimestamp()});audit(tx,auth,'tournament:create',ref.id);});return t;
 });
 export const updateTournament=callable(async req=>{

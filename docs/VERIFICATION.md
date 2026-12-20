@@ -1,4 +1,16 @@
-# Verification — October 25, 2026
+# Verification
+
+## December 20, 2026 update
+
+All 48 unit/domain tests and the production build pass locally. New coverage includes club Swiss pairing for rosters of 2–128, no repeated opponents, half-point draws, byes, corrections, draft format changes, independent tournament state and browser-session storage, promotion choices for both colors, cancelled computer searches, relaxed opponent ordering, and Nahoy's source filtering, rolling expiry, legal choices and compressed model loading.
+
+Nahoy's initial public-data import contains 1,456 eligible completed standard-chess games and 49,782 own-side moves from Yoham_123. Its capped position book and full phase statistics are documented in `NAHOY.md`. No Chess.com login was needed.
+
+The cloud browser cannot reach this workspace's local preview port, so the new interactive UI has not received a browser check here. The existing published Play page was inspected and still showed the previous three opponents. Hosting deployment failed with a missing Firebase login; these changes are not yet claimed live. The backend remains disconnected, and no production account roles or tournament records were changed.
+
+The latest Firebase CLI now requires Java 25 for emulators. The verification workflow has been updated accordingly. The new HTTPS callable integration scenario covers a complete Swiss event and concurrent independent tournament revisions; its execution result is recorded in the GitHub Actions run for the update.
+
+## October 25, 2026 verification
 
 This is a tested development build, not a claim of production security certification.
 

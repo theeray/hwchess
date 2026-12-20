@@ -47,3 +47,47 @@ test('membership approvals, randomized brackets, safe corrections, albums, membe
  assert.equal((await db.doc('memberStats/alice').get()).data().practiceGames,1);
  await assert.rejects(clients.alice.call('savePracticeGame',{...practice,id:'practice-two',pgn:'1. e4'}));
 });
+
+test('Swiss callables persist draws, guard round transitions and isolate concurrent tournaments',{timeout:45000},async()=>{
+ const db=adminDb(trusted),director=clients.director;
+ const input={title:'Emulator Swiss',date:'2027-02-28',division:'Intermediate',format:'swiss',roundCount:3};
+ await assert.rejects(clients.alice.call('createTournament',input));
+ await assert.rejects(director.call('createTournament',{...input,roundCount:'3'}));
+ const swiss=await director.call('createTournament',input),swissRef=db.doc(`tournaments/${swiss.id}`);
+ const knockout=await director.call('createTournament',{title:'Parallel knockout',date:'2027-02-28',division:'Beginner'}),knockoutRef=db.doc(`tournaments/${knockout.id}`);
+ const read=async ref=>(await ref.get()).data();
+ const update=async(ref,action)=>{const current=await read(ref);await director.call('updateTournament',{id:current.id,revision:current.revision,action});return read(ref);};
+ await update(swissRef,{type:'addPlayers',names:['Swiss A','Swiss B','Swiss C','Swiss D']});
+ let s=await update(swissRef,{type:'start'});
+ await update(knockoutRef,{type:'addPlayers',names:['Knockout A','Knockout B']});
+ const k=await update(knockoutRef,{type:'start'}),knockoutSnapshot=k;
+ assert.equal(s.format,'swiss');assert.equal(s.roundCount,3);assert.equal(s.rounds.length,1);
+ await assert.rejects(director.call('updateTournament',{id:s.id,revision:s.revision,action:{type:'nextRound'}}));
+ await assert.rejects(director.call('updateTournament',{id:s.id,revision:s.revision,action:{type:'finish'}}));
+ const first=s.rounds[0].matches[0],staleRevision=s.revision;
+ s=await update(swissRef,{type:'result',matchId:first.id,outcome:'draw',note:'A settled Swiss draw'});
+ assert.equal(s.rounds[0].matches[0].completed,true);assert.equal(s.rounds[0].matches[0].winnerId,null);
+ assert.deepEqual(s.rounds[0].matches[0].slots,first.slots);assert.equal(s.rounds[0].matches[0].games.length,1);
+ await assert.rejects(director.call('updateTournament',{id:s.id,revision:staleRevision,action:{type:'result',matchId:s.rounds[0].matches[1].id,outcome:'white'}}));
+ // A revision from one event cannot be used as another event's revision.
+ await assert.rejects(director.call('updateTournament',{id:k.id,revision:s.revision,action:{type:'result',matchId:k.rounds[0].matches[0].id,outcome:'white'}}));
+ assert.deepEqual(await read(knockoutRef),knockoutSnapshot);
+ const pairs=new Set();
+ for(let round=1;round<=3;round++){
+  for(const match of s.rounds.at(-1).matches){
+   const pair=[...match.slots].sort().join(':');assert.equal(pairs.has(pair),false);pairs.add(pair);
+   if(!match.completed)s=await update(swissRef,{type:'result',matchId:match.id,outcome:'draw',note:''});
+  }
+  assert.ok(s.rounds.at(-1).matches.every(match=>match.completed));
+  assert.deepEqual(await read(knockoutRef),knockoutSnapshot);
+  if(round<3)s=await update(swissRef,{type:'nextRound'});
+ }
+ assert.equal(pairs.size,6);
+ await assert.rejects(director.call('updateTournament',{id:s.id,revision:s.revision,action:{type:'nextRound'}}));
+ s=await update(swissRef,{type:'finish'});assert.equal(s.status,'completed');assert.ok(s.completedAt);
+ const swissSnapshot=s;
+ await assert.rejects(director.call('updateTournament',{id:s.id,revision:s.revision,action:{type:'result',matchId:first.id,outcome:'black'}}));
+ await update(knockoutRef,{type:'result',matchId:k.rounds[0].matches[0].id,outcome:'white'});
+ const finishedKnockout=await update(knockoutRef,{type:'finish'});assert.equal(finishedKnockout.status,'completed');
+ assert.deepEqual(await read(swissRef),swissSnapshot);
+});
