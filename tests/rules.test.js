@@ -21,3 +21,32 @@ test('verified phone admin can read private records; an ordinary phone account o
  await assertFails(getDoc(doc(env.authenticatedContext('phoneuser',phone).firestore(),'members/alice')));
  await assertFails(getDoc(doc(env.authenticatedContext('unverifiedphone',{admin:true,phone_number:'+16505550101',firebase:{sign_in_provider:'password'}}).firestore(),'members/alice')));
 });
+
+test('Chess.com directory profiles are shared only with verified approved members and admins',async()=>{
+ const profile='https://www.chess.com/member/chess-friend';
+ await env.withSecurityRulesDisabled(async context=>{
+  const db=context.firestore();
+  for(const [path,data] of Object.entries({
+   'members/profile-declined':{uid:'profile-declined',status:'declined'},
+   'members/profile-unverified':{uid:'profile-unverified',status:'approved'},
+   'memberDirectory/chess-profile-active':{displayName:'Chess friend',active:true,chessComProfile:profile},
+   'memberDirectory/chess-profile-inactive':{displayName:'Inactive member',active:false}
+  }))await setDoc(doc(db,path),data);
+ });
+ const activePath='memberDirectory/chess-profile-active',inactivePath='memberDirectory/chess-profile-inactive';
+ const approved=user('bob').firestore();
+ const result=await assertSucceeds(getDoc(doc(approved,activePath)));
+ if(result.data().chessComProfile!==profile)throw new Error('Approved members should receive the opted-in profile link.');
+ await assertSucceeds(getDocs(query(collection(approved,'memberDirectory'),where('active','==',true))));
+ await assertFails(getDoc(doc(approved,inactivePath)));
+ await assertSucceeds(getDoc(doc(admin().firestore(),inactivePath)));
+ const unverified=env.authenticatedContext('profile-unverified',{email_verified:false});
+ for(const context of [anon(),user('alice'),user('profile-declined'),unverified]){
+  await assertFails(getDoc(doc(context.firestore(),activePath)));
+  await assertFails(getDocs(query(collection(context.firestore(),'memberDirectory'),where('active','==',true))));
+ }
+ for(const context of [anon(),user('bob'),admin()]){
+  await assertFails(setDoc(doc(context.firestore(),activePath),{chessComProfile:profile},{merge:true}));
+  await assertFails(setDoc(doc(context.firestore(),'members/bob'),{chessComProfile:profile},{merge:true}));
+ }
+});

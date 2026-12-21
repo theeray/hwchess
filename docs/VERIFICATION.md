@@ -2,7 +2,9 @@
 
 ## December 20, 2026 update
 
-All 48 unit/domain tests and the production build pass locally. New coverage includes club Swiss pairing for rosters of 2–128, no repeated opponents, half-point draws, byes, corrections, draft format changes, independent tournament state and browser-session storage, promotion choices for both colors, cancelled computer searches, relaxed opponent ordering, and Nahoy's source filtering, rolling expiry, legal choices and compressed model loading.
+All 55 unit/domain tests and the production build pass locally. New coverage includes club Swiss pairing for rosters of 2–128, no repeated opponents, half-point draws, byes, corrections, draft format changes, independent tournament state and browser-session storage, promotion choices for both colors, cancelled computer searches, relaxed opponent ordering, and Nahoy's source filtering, rolling expiry, legal choices and compressed model loading. Chess.com profile tests cover safe URL normalization, escaped rendering, optional sharing, and rejection of identity or membership-state injection.
+
+The new profile callable integration scenario checks application, approval, owner edits and removal, approval changes, directory synchronization, unauthorized updates and existing records without a profile. Access-rule checks keep shared links restricted to approved members and administrators. The iPhone deployment command block was checked with `bash -n`; it has not been run in the user's mobile Cloud Shell.
 
 Nahoy's initial public-data import contains 1,456 eligible completed standard-chess games and 49,782 own-side moves from Yoham_123. Its capped position book and full phase statistics are documented in `NAHOY.md`. No Chess.com login was needed.
 

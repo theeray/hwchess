@@ -2,7 +2,7 @@ import test,{before,after} from 'node:test';import assert from 'node:assert/stri
 import {initializeApp as adminApp,deleteApp as deleteAdmin,getApp as getAdminApp} from 'firebase-admin/app';import {getAuth as adminAuth} from 'firebase-admin/auth';import {getFirestore as adminDb} from 'firebase-admin/firestore';
 import {initializeApp,deleteApp} from 'firebase/app';import {getAuth,connectAuthEmulator,signInWithEmailAndPassword} from 'firebase/auth';import {getFunctions,connectFunctionsEmulator,httpsCallable} from 'firebase/functions';
 const projectId='demo-headwaters';let trusted,handlers;const direct=process.env.HCC_DIRECT_CALLS==='1';const clients={};
-before(async()=>{assert.match(process.env.FIRESTORE_EMULATOR_HOST||'',/^(127\.0\.0\.1|localhost):\d+$/);assert.ok(process.env.FIREBASE_AUTH_EMULATOR_HOST);const cleared=await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/${projectId}/databases/(default)/documents`,{method:'DELETE'});assert.equal(cleared.ok,true);trusted=adminApp({projectId},'integration-admin');if(direct)handlers=await import('./index.js');const au=adminAuth(trusted);for(const uid of ['director','alice','bob','pending']){const email=`${uid}@example.invalid`,password='Testing-only-passphrase-493';try{await au.createUser({uid,email,password,emailVerified:true});}catch{}if(uid==='director')await au.setCustomUserClaims(uid,{admin:true});const app=initializeApp({projectId,apiKey:'fake-api-key',authDomain:`${projectId}.firebaseapp.com`},uid);const auth=getAuth(app);connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});await signInWithEmailAndPassword(auth,email,password);const functions=getFunctions(app,'us-central1');connectFunctionsEmulator(functions,'127.0.0.1',5001);clients[uid]={app,call:async(name,data)=>{if(!direct)return (await httpsCallable(functions,name,{timeout:15000})(data)).data;const token=await au.verifyIdToken(await auth.currentUser.getIdToken());return handlers[name].run({data,auth:{uid:token.uid,token}});}};} });
+before(async()=>{assert.match(process.env.FIRESTORE_EMULATOR_HOST||'',/^(127\.0\.0\.1|localhost):\d+$/);assert.ok(process.env.FIREBASE_AUTH_EMULATOR_HOST);const cleared=await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/${projectId}/databases/(default)/documents`,{method:'DELETE'});assert.equal(cleared.ok,true);trusted=adminApp({projectId},'integration-admin');if(direct)handlers=await import('./index.js');const au=adminAuth(trusted);for(const uid of ['director','alice','bob','pending','profile','nonmember','unverified']){const email=`${uid}@example.invalid`,password='Testing-only-passphrase-493';try{await au.createUser({uid,email,password,emailVerified:uid!=='unverified'});}catch{}if(uid==='director')await au.setCustomUserClaims(uid,{admin:true});const app=initializeApp({projectId,apiKey:'fake-api-key',authDomain:`${projectId}.firebaseapp.com`},uid);const auth=getAuth(app);connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});await signInWithEmailAndPassword(auth,email,password);const functions=getFunctions(app,'us-central1');connectFunctionsEmulator(functions,'127.0.0.1',5001);clients[uid]={app,call:async(name,data)=>{if(!direct)return (await httpsCallable(functions,name,{timeout:15000})(data)).data;const token=await au.verifyIdToken(await auth.currentUser.getIdToken());return handlers[name].run({data,auth:{uid:token.uid,token}});}};} });
 after(async()=>{await Promise.all(Object.values(clients).map(c=>deleteApp(c.app)));await adminDb(trusted).terminate();await deleteAdmin(trusted);if(direct){await adminDb(getAdminApp()).terminate();await deleteAdmin(getAdminApp());}});
 test('membership approvals, randomized brackets, safe corrections, albums, member chess and idempotent stats',{timeout:45000},async()=>{
  const db=adminDb(trusted),director=clients.director;
@@ -90,4 +90,48 @@ test('Swiss callables persist draws, guard round transitions and isolate concurr
  await update(knockoutRef,{type:'result',matchId:k.rounds[0].matches[0].id,outcome:'white'});
  const finishedKnockout=await update(knockoutRef,{type:'finish'});assert.equal(finishedKnockout.status,'completed');
  assert.deepEqual(await read(swissRef),swissSnapshot);
+});
+
+test('optional Chess.com profiles stay owner-editable and shared only after approval',{timeout:45000},async()=>{
+ const db=adminDb(trusted),member=clients.profile,director=clients.director;
+ const memberRef=db.doc('members/profile'),directoryRef=db.doc('memberDirectory/profile');
+ const read=async ref=>(await ref.get()).data();
+ const first='https://www.chess.com/member/first_player',next='https://www.chess.com/member/next_player';
+ const input={displayName:'Profile player',level:'Intermediate',consent:true,chessComProfile:'https://chess.com/member/First_Player/?ref=club#about'};
+ await assert.rejects(clients.unverified.call('applyForMembership',input));
+ await assert.rejects(clients.unverified.call('updateMemberProfile',{chessComProfile:first}));
+ await assert.rejects(clients.nonmember.call('updateMemberProfile',{chessComProfile:first}));
+ if(direct)await assert.rejects(handlers.updateMemberProfile.run({data:{chessComProfile:first}}));
+ else {
+  const response=await fetch(`http://127.0.0.1:5001/${projectId}/us-central1/updateMemberProfile`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:{chessComProfile:first}})});
+  assert.equal(response.status,401);assert.equal((await response.json()).error.status,'UNAUTHENTICATED');
+ }
+ await member.call('applyForMembership',input);
+ let saved=await read(memberRef);assert.equal(saved.status,'pending');assert.equal(saved.chessComProfile,first);
+ assert.equal((await directoryRef.get()).exists,false);
+ // Reapplying cannot overwrite an existing application or bypass the profile endpoint.
+ await member.call('applyForMembership',{...input,chessComProfile:next});assert.equal((await read(memberRef)).chessComProfile,first);
+ for(const data of [{chessComProfile:next,uid:'alice'},{chessComProfile:next,status:'approved'},{chessComProfile:next,admin:true},{chessComProfile:next,displayName:'Injected'},{},{chessComProfile:'https://evil.example/member/first_player'}])await assert.rejects(member.call('updateMemberProfile',data));
+ await member.call('updateMemberProfile',{chessComProfile:next});
+ saved=await read(memberRef);assert.equal(saved.status,'pending');assert.equal(saved.displayName,input.displayName);assert.equal(saved.level,input.level);assert.equal(saved.chessComProfile,next);
+ assert.equal((await directoryRef.get()).exists,false);
+ await director.call('reviewMember',{uid:'profile',status:'approved'});
+ assert.deepEqual(await read(directoryRef),{displayName:input.displayName,active:true,chessComProfile:next});
+ await member.call('updateMemberProfile',{chessComProfile:first});
+ assert.deepEqual(await read(directoryRef),{displayName:input.displayName,active:true,chessComProfile:first});
+ await member.call('updateMemberProfile',{chessComProfile:''});
+ assert.equal((await read(memberRef)).chessComProfile,'');assert.deepEqual(await read(directoryRef),{displayName:input.displayName,active:true});
+ await member.call('updateMemberProfile',{chessComProfile:first});
+ await director.call('reviewMember',{uid:'profile',status:'declined'});
+ assert.deepEqual(await read(directoryRef),{displayName:input.displayName,active:false});
+ await member.call('updateMemberProfile',{chessComProfile:next});
+ assert.equal((await read(memberRef)).status,'declined');assert.equal((await read(memberRef)).chessComProfile,next);
+ assert.equal(Object.hasOwn(await read(directoryRef),'chessComProfile'),false);
+ await director.call('reviewMember',{uid:'profile',status:'approved'});
+ assert.deepEqual(await read(directoryRef),{displayName:input.displayName,active:true,chessComProfile:next});
+ await director.call('reviewMember',{uid:'profile',status:'pending'});
+ assert.deepEqual(await read(directoryRef),{displayName:input.displayName,active:false});
+ // The caller identity is taken from Auth; an administrator cannot edit another member through this endpoint.
+ await assert.rejects(director.call('updateMemberProfile',{uid:'profile',chessComProfile:first}));
+ assert.equal((await read(memberRef)).chessComProfile,next);
 });

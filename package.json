@@ -7,7 +7,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "test": "node --test tests/engine.test.js tests/service.test.js tests/game-core.test.js tests/openings.test.js tests/swiss.test.js tests/play-rules.test.js tests/nahoy.test.js tests/tournament-ui.test.js",
+    "test": "node --test tests/engine.test.js tests/service.test.js tests/game-core.test.js tests/openings.test.js tests/swiss.test.js tests/play-rules.test.js tests/nahoy.test.js tests/tournament-ui.test.js tests/member-profile.test.js",
     "test:rules": "firebase emulators:exec --project demo-headwaters --only firestore,storage 'node --test tests/rules.test.js'",
     "build:nahoy": "node scripts/build-nahoy.mjs"
   },

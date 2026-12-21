@@ -46,6 +46,35 @@ Start Cloud Shell from the Firebase console rather than a repository-cloning `cl
 
 Google's reference: [Cloud Shell in the Firebase console](https://firebase.google.com/docs/cloud-shell).
 
+### Publish from an iPhone
+
+Install Google's [Google Cloud iPhone app](https://apps.apple.com/us/app/google-cloud/id1005120814). Sign in with **digitalcorps.bsu@gmail.com**, select **hwchess / hwchess-ad447**, then tap the **Cloud Shell (`>_`) icon** beside the profile picture. Google documents this terminal in its [mobile app guide](https://support.google.com/cloud/answer/6143581?hl=en). This is another way to open Cloud Shell if the embedded browser panel fails to load.
+
+Wait for a terminal prompt, authorize Cloud Shell if Google asks, then paste this entire block and press Return:
+
+```bash
+(
+  set -e
+  hwchess_account="$(gcloud auth list --filter=status:ACTIVE --format='value(account)')"
+  if [ "$hwchess_account" != "digitalcorps.bsu@gmail.com" ]; then
+    printf '%s\n' 'Select digitalcorps.bsu@gmail.com in Google Cloud, then reopen Cloud Shell.'
+    exit 1
+  fi
+  nvm install 22
+  nvm use 22
+  hwchess_publish_dir="$(mktemp -d "$HOME/hwchess-publish.XXXXXX")"
+  git clone --depth 1 --branch main https://github.com/theeray/hwchess.git "$hwchess_publish_dir"
+  cd "$hwchess_publish_dir"
+  bash scripts/deploy-hosting.sh
+)
+```
+
+Keep the app open until it prints **Published: https://hwchess-ad447.web.app**. The block checks the selected account, uses Node.js 22, and creates a new checkout without replacing existing files. It publishes the current `main` branch to the existing Hosting site.
+
+If Firebase reports **Failed to authenticate**, run `npx -y firebase-tools@latest login --no-localhost` in the same terminal. Follow Google's link, select the Digital Corps account, and enter any authorization code directly into that terminal; never put credentials or codes in chat. Then paste the deployment block again.
+
+This deploys only the public website. Membership applications, editable Chess.com profile links, member sharing, and live Swiss administration still require the separate backend activation below. The current null Firebase configuration keeps those services disconnected; a successful Hosting deployment alone does not activate them.
+
 ### Local authentication
 
 On a trusted computer, authenticate with:

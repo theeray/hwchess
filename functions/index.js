@@ -6,19 +6,26 @@ import {onCall,HttpsError} from 'firebase-functions/v2/https';
 import {makeTournament,applyAction,assert} from './engine.js';
 import * as v from './validation.js';
 import {hasVerifiedIdentity} from './auth-identity.js';
+import {normalizeChessComProfile} from './chess-profile.js';
 initializeApp(); const db=getFirestore();
 const options={region:'us-central1',maxInstances:5,timeoutSeconds:60};
 function verified(request){if(!request.auth||!hasVerifiedIdentity(request.auth.token))throw new HttpsError('unauthenticated','Sign in with a verified email or phone number first.');return request.auth;}
 async function admin(request){const auth=verified(request);const user=await getAuth().getUser(auth.uid);if(user.disabled||!(user.emailVerified||(auth.token.firebase?.sign_in_provider==='phone'&&user.phoneNumber===auth.token.phone_number))||user.customClaims?.admin!==true)throw new HttpsError('permission-denied','Administrator access is required.');return auth;}
 function callable(handler){return onCall(options,async request=>{try{return await handler(request);}catch(e){if(e instanceof HttpsError)throw e;throw new HttpsError('invalid-argument',e.message||'Invalid request.');}});}
 function audit(tx,auth,action,target){tx.create(db.collection('audit').doc(),{actorUid:auth.uid,action,target,createdAt:FieldValue.serverTimestamp()});}
+function directoryEntry(member,status=member.status){const active=status==='approved',chessComProfile=active?normalizeChessComProfile(member.chessComProfile):'';return {displayName:member.displayName,active,...(chessComProfile?{chessComProfile}:{})};}
 export const applyForMembership=callable(async req=>{
  const auth=verified(req),input=v.memberInput(req.data),ref=db.doc(`members/${auth.uid}`);
  return db.runTransaction(async tx=>{const old=await tx.get(ref);if(old.exists)return {status:old.data().status};tx.create(ref,{...input,email:auth.token.email||null,phone:auth.token.phone_number||null,verifiedPhone:auth.token.firebase?.sign_in_provider==='phone'?auth.token.phone_number:null,uid:auth.uid,status:'pending',createdAt:FieldValue.serverTimestamp(),updatedAt:FieldValue.serverTimestamp()});return {status:'pending'};});
 });
+export const updateMemberProfile=callable(async req=>{
+ const auth=verified(req),input=v.memberProfileInput(req.data),ref=db.doc(`members/${auth.uid}`);
+ await db.runTransaction(async tx=>{const snap=await tx.get(ref);if(!snap.exists)throw new HttpsError('not-found','Submit a membership application before updating your profile.');const old=snap.data();tx.update(ref,{...input,updatedAt:FieldValue.serverTimestamp()});if(old.status==='approved')tx.set(db.doc(`memberDirectory/${auth.uid}`),directoryEntry({...old,...input}));});
+ return {ok:true,...input};
+});
 export const reviewMember=callable(async req=>{
  const auth=await admin(req);v.object(req.data,['uid','status']);const uid=v.id(req.data.uid),status=req.data.status;assert(['approved','declined','pending'].includes(status),'Invalid membership status.');
- await db.runTransaction(async tx=>{const ref=db.doc(`members/${uid}`),old=await tx.get(ref);assert(old.exists,'Member not found.');tx.update(ref,{status,updatedAt:FieldValue.serverTimestamp()});if(status==='approved')tx.set(db.doc(`memberDirectory/${uid}`),{displayName:old.data().displayName,active:true});else tx.set(db.doc(`memberDirectory/${uid}`),{displayName:old.data().displayName,active:false});audit(tx,auth,`member:${status}`,uid);});return {ok:true};
+ await db.runTransaction(async tx=>{const ref=db.doc(`members/${uid}`),old=await tx.get(ref);assert(old.exists,'Member not found.');tx.update(ref,{status,updatedAt:FieldValue.serverTimestamp()});tx.set(db.doc(`memberDirectory/${uid}`),directoryEntry(old.data(),status));audit(tx,auth,`member:${status}`,uid);});return {ok:true};
 });
 export const createTournament=callable(async req=>{
  const auth=await admin(req);v.object(req.data,['title','date','division','format','roundCount']);const ref=db.collection('tournaments').doc(),t=makeTournament({...req.data,id:ref.id});
