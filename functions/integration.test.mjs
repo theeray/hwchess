@@ -1,10 +1,10 @@
 import test,{before,after} from 'node:test';import assert from 'node:assert/strict';
 import {initializeApp as adminApp,deleteApp as deleteAdmin,getApp as getAdminApp} from 'firebase-admin/app';import {getAuth as adminAuth} from 'firebase-admin/auth';import {getFirestore as adminDb} from 'firebase-admin/firestore';
 import {initializeApp,deleteApp} from 'firebase/app';import {getAuth,connectAuthEmulator,signInWithEmailAndPassword} from 'firebase/auth';import {getFunctions,connectFunctionsEmulator,httpsCallable} from 'firebase/functions';
-import {createGame} from './game-core.js';
+import {createGame,MODES} from './game-core.js';
 import {START_RATING,RATING_K,PROVISIONAL_GAMES,BOT_RATINGS,eloChange} from './ratings.js';
 const projectId='demo-headwaters';let trusted,handlers;const direct=process.env.HCC_DIRECT_CALLS==='1';const clients={};
-before(async()=>{assert.match(process.env.FIRESTORE_EMULATOR_HOST||'',/^(127\.0\.0\.1|localhost):\d+$/);assert.ok(process.env.FIREBASE_AUTH_EMULATOR_HOST);const cleared=await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/${projectId}/databases/(default)/documents`,{method:'DELETE'});assert.equal(cleared.ok,true);trusted=adminApp({projectId},'integration-admin');if(direct)handlers=await import('./index.js');const au=adminAuth(trusted);for(const uid of ['director','alice','bob','pending','profile','nonmember','unverified','ratinga','ratingb']){const email=`${uid}@example.invalid`,password='Testing-only-passphrase-493';try{await au.createUser({uid,email,password,emailVerified:uid!=='unverified'});}catch{}if(uid==='director')await au.setCustomUserClaims(uid,{admin:true});const app=initializeApp({projectId,apiKey:'fake-api-key',authDomain:`${projectId}.firebaseapp.com`},uid);const auth=getAuth(app);connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});await signInWithEmailAndPassword(auth,email,password);const functions=getFunctions(app,'us-central1');connectFunctionsEmulator(functions,'127.0.0.1',5001);clients[uid]={app,call:async(name,data)=>{if(!direct)return (await httpsCallable(functions,name,{timeout:15000})(data)).data;const token=await au.verifyIdToken(await auth.currentUser.getIdToken());return handlers[name].run({data,auth:{uid:token.uid,token}});}};} });
+before(async()=>{assert.match(process.env.FIRESTORE_EMULATOR_HOST||'',/^(127\.0\.0\.1|localhost):\d+$/);assert.ok(process.env.FIREBASE_AUTH_EMULATOR_HOST);const cleared=await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/${projectId}/databases/(default)/documents`,{method:'DELETE'});assert.equal(cleared.ok,true);trusted=adminApp({projectId},'integration-admin');if(direct)handlers=await import('./index.js');const au=adminAuth(trusted);for(const uid of ['director','alice','bob','pending','profile','nonmember','unverified','ratinga','ratingb','colora','colorb','colorother']){const email=`${uid}@example.invalid`,password='Testing-only-passphrase-493';try{await au.createUser({uid,email,password,emailVerified:uid!=='unverified'});}catch{}if(uid==='director')await au.setCustomUserClaims(uid,{admin:true});const app=initializeApp({projectId,apiKey:'fake-api-key',authDomain:`${projectId}.firebaseapp.com`},uid);const auth=getAuth(app);connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});await signInWithEmailAndPassword(auth,email,password);const functions=getFunctions(app,'us-central1');connectFunctionsEmulator(functions,'127.0.0.1',5001);clients[uid]={app,call:async(name,data)=>{if(!direct)return (await httpsCallable(functions,name,{timeout:15000})(data)).data;const token=await au.verifyIdToken(await auth.currentUser.getIdToken());return handlers[name].run({data,auth:{uid:token.uid,token}});}};} });
 after(async()=>{await Promise.all(Object.values(clients).map(c=>deleteApp(c.app)));await adminDb(trusted).terminate();await deleteAdmin(trusted);if(direct){await adminDb(getAdminApp()).terminate();await deleteAdmin(getAdminApp());}});
 test('membership approvals, randomized brackets, safe corrections, albums, member chess and idempotent stats',{timeout:45000},async()=>{
  const db=adminDb(trusted),director=clients.director;
@@ -240,4 +240,92 @@ test('club ratings settle valid results exactly once and serialize concurrent fi
  assert.equal(legacy.saved,true);assert.equal(legacy.alreadySaved,true);assert.equal(legacy.rated,false);assert.equal(legacy.rating,null);
  assert.equal((await read(legacyRef.path)).kind,'unrated-practice');assert.equal((await read(legacyRef.path)).rated,undefined);
  assert.deepEqual(await stats('ratinga'),beforeRejected);
+});
+
+test('challenge colors are chosen by the sender and remain bound to each accepted game',{timeout:60000},async()=>{
+ const db=adminDb(trusted),a=clients.colora,b=clients.colorb,outsider=clients.colorother;
+ const names={colora:'Color sender',colorb:'Color recipient',colorother:'Color outsider'};
+ const read=async path=>(await db.doc(path).get()).data();
+ const clearThrottle=()=>db.doc('challengeLimits/colora').set({lastAt:0});
+ for(const uid of Object.keys(names)){
+  await clients[uid].call('applyForMembership',{displayName:names[uid],level:'Intermediate',consent:true});
+  await clients.director.call('reviewMember',{uid,status:'approved'});
+ }
+ const base={toUid:'colorb',mode:'blitz'};
+ for(const senderColor of ['random','white','W',null,0,{},[]])await assert.rejects(a.call('challengeMember',{...base,senderColor}));
+ for(const data of [
+  {...base,senderColor:'b',fromUid:'colorb'},
+  {...base,senderColor:'b',whiteUid:'colora'},
+  {...base,senderColor:'b',blackName:'Injected name'},
+  {...base,senderColor:'b',fromName:'Injected sender'},
+  {...base,senderColor:'b',color:'w'},
+  {...base,senderColor:'b',mode:'__proto__'}
+ ])await assert.rejects(a.call('challengeMember',data));
+ const invitation=await a.call('challengeMember',{...base,senderColor:'b'});
+ const invitationPath=`challenges/${invitation.id}`;
+ let pending=await read(invitationPath);
+ assert.equal(pending.status,'pending');assert.equal(pending.senderColor,'b');assert.equal(pending.gameId,null);
+ assert.equal(pending.fromUid,'colora');assert.equal(pending.toUid,'colorb');assert.equal(pending.fromName,names.colora);assert.equal(pending.toName,names.colorb);
+ // Reset only the test throttle so this checks the pending-invite guard itself.
+ await clearThrottle();
+ await assert.rejects(a.call('challengeMember',{...base,senderColor:'w'}));
+ assert.deepEqual(await read(invitationPath),pending);
+ await assert.rejects(a.call('respondChallenge',{id:invitation.id,response:'accept'}));
+ await assert.rejects(b.call('respondChallenge',{id:invitation.id,response:'cancel'}));
+ for(const response of ['accept','cancel'])await assert.rejects(outsider.call('respondChallenge',{id:invitation.id,response}));
+ for(const extras of [{senderColor:'w'},{whiteUid:'colora'},{blackName:'Injected name'},{color:'w'}])await assert.rejects(b.call('respondChallenge',{id:invitation.id,response:'accept',...extras}));
+ assert.deepEqual(await read(invitationPath),pending);
+
+ const accepted=await b.call('respondChallenge',{id:invitation.id,response:'accept'});
+ let game=await read(`games/${accepted.gameId}`),acceptedInvite=await read(invitationPath);
+ assert.equal(acceptedInvite.status,'accepted');assert.equal(acceptedInvite.senderColor,'b');assert.equal(acceptedInvite.gameId,accepted.gameId);
+ assert.equal(game.whiteUid,'colorb');assert.equal(game.blackUid,'colora');assert.equal(game.whiteName,names.colorb);assert.equal(game.blackName,names.colora);
+ assert.deepEqual(game.participantUids,['colorb','colora']);assert.equal(game.fen.split(' ')[1],'w');assert.equal(game.revision,0);
+ assert.equal(game.whiteMs,MODES.blitz.initialMs);assert.equal(game.blackMs,MODES.blitz.initialMs);
+ await assert.rejects(a.call('playMemberMove',{id:game.id,revision:0,action:{type:'move',uci:'e7e5'}}));
+ const firstMove=await b.call('playMemberMove',{id:game.id,revision:0,action:{type:'move',uci:'e2e4'}});
+ const moved=await read(`games/${game.id}`);
+ assert.equal(moved.fen.split(' ')[1],'b');assert.equal(moved.blackMs,MODES.blitz.initialMs);
+ assert.equal(moved.whiteMs,Math.max(0,MODES.blitz.initialMs-(firstMove.serverNow-game.turnStartedAt))+MODES.blitz.incrementMs);
+ await a.call('playMemberMove',{id:game.id,revision:1,action:{type:'resign'}});
+ const firstFinished=await read(`games/${game.id}`);
+ assert.equal(firstFinished.status,'completed');assert.equal(firstFinished.winnerUid,'colorb');assert.equal(firstFinished.reason,'resignation');
+ assert.equal((await read('memberStats/colorb')).memberWins,1);assert.equal((await read('memberStats/colora')).memberLosses,1);
+ await assert.rejects(b.call('respondChallenge',{id:invitation.id,response:'accept'}));
+ assert.deepEqual(await read(invitationPath),acceptedInvite);
+
+ // A fresh invitation may reuse the route's ID, but never an old game's colors.
+ await clearThrottle();
+ const replacement=await a.call('challengeMember',{...base,senderColor:'w'});
+ assert.equal(replacement.id,invitation.id);assert.equal((await read(invitationPath)).senderColor,'w');
+ assert.deepEqual(await read(`games/${game.id}`),firstFinished);
+ const secondAccepted=await b.call('respondChallenge',{id:replacement.id,response:'accept'});
+ assert.notEqual(secondAccepted.gameId,accepted.gameId);
+ const secondGame=await read(`games/${secondAccepted.gameId}`);
+ assert.equal(secondGame.whiteUid,'colora');assert.equal(secondGame.blackUid,'colorb');assert.equal(secondGame.whiteName,names.colora);assert.equal(secondGame.blackName,names.colorb);
+ assert.equal((await read(invitationPath)).senderColor,'w');assert.equal((await read(invitationPath)).gameId,secondGame.id);
+ assert.deepEqual(await read(`games/${game.id}`),firstFinished);
+
+ // Older clients omitting the field create a new invitation with explicit White.
+ await clearThrottle();
+ const defaultInvite=await a.call('challengeMember',{toUid:'colorb',mode:'untimed'});
+ assert.equal((await read(`challenges/${defaultInvite.id}`)).senderColor,'w');
+ const defaultAccepted=await b.call('respondChallenge',{id:defaultInvite.id,response:'accept'});
+ const defaultGame=await read(`games/${defaultAccepted.gameId}`);
+ assert.equal(defaultGame.whiteUid,'colora');assert.equal(defaultGame.blackUid,'colorb');assert.equal(defaultGame.whiteMs,null);assert.equal(defaultGame.blackMs,null);
+
+ // A previously stored pending invitation has no choice. Resolve it once,
+ // persist that resolution, and keep every later read on the same game.
+ const legacyRef=db.doc('challenges/color-legacy');
+ await legacyRef.set({fromUid:'colora',toUid:'colorb',participantUids:['colora','colorb'],fromName:names.colora,toName:names.colorb,mode:'rapid',status:'pending',expiresAtMs:Date.now()+60000,gameId:null});
+ assert.equal(Object.hasOwn(await read(legacyRef.path),'senderColor'),false);
+ const legacyAccepted=await b.call('respondChallenge',{id:legacyRef.id,response:'accept'});
+ const resolved=await read(legacyRef.path),legacyGame=await read(`games/${legacyAccepted.gameId}`);
+ assert.ok(['w','b'].includes(resolved.senderColor));assert.equal(resolved.status,'accepted');assert.equal(resolved.gameId,legacyGame.id);
+ const senderWhite=resolved.senderColor==='w';
+ assert.equal(legacyGame.whiteUid,senderWhite?'colora':'colorb');assert.equal(legacyGame.blackUid,senderWhite?'colorb':'colora');
+ assert.equal(legacyGame.whiteName,names[legacyGame.whiteUid]);assert.equal(legacyGame.blackName,names[legacyGame.blackUid]);
+ assert.equal(legacyGame.whiteMs,MODES.rapid.initialMs);assert.equal(legacyGame.blackMs,MODES.rapid.initialMs);
+ await assert.rejects(b.call('respondChallenge',{id:legacyRef.id,response:'accept'}));
+ assert.deepEqual(await read(legacyRef.path),resolved);assert.deepEqual(await read(`games/${legacyGame.id}`),legacyGame);
 });

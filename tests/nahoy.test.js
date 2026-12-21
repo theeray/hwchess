@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Chess } from 'chess.js';
 import { gzipSync } from 'node:zlib';
-import { buildNahoyModel, compactNahoyModel, decodeNahoyModel, rollingYearStart, positionKey, nahoyPhase, nahoyMoveFeatures, nahoyModelStatus, describeNahoyModel, selectNahoyMove, loadNahoyModel } from '../src/nahoy.js';
+import { buildNahoyModel, compactNahoyModel, decodeNahoyModel, rollingYearStart, positionKey, nahoyPhase, nahoyMoveFeatures, nahoyModelStatus, describeNahoyModel, selectNahoyBookMove, selectNahoyMove, loadNahoyModel } from '../src/nahoy.js';
 
 const now = new Date('2026-12-20T12:00:00Z');
 const cutoff = new Date('2025-12-20T12:00:00Z').getTime() / 1000;
@@ -37,6 +37,7 @@ test('only the named player’s own side is learned and duplicate archive entrie
   const onlyWhite = buildNahoyModel([white], 'Yoham_123', { now });
   const afterE4 = new Chess(); afterE4.move('e4');
   assert.equal(selectNahoyMove(afterE4, ['e7e5', 'c7c5'], onlyWhite, () => 0, { now }), 'e7e5');
+  assert.equal(selectNahoyBookMove(afterE4, onlyWhite, () => 0, { now }), null, 'the opponent’s move is never an observed own-side choice');
   // That fallback is a supplied engine candidate; no opponent observations were copied into the book.
   assert.ok(!onlyWhite.samples[0].observations.some(([key]) => key === positionKey(afterE4)));
   const withUuid = { ...white, uuid: 'same-game' };
@@ -62,6 +63,7 @@ test('an observed legal choice wins over engine alternatives; choosing a move le
   const model = buildNahoyModel([record({ moves: ['d4', 'd5', 'c4', 'e6'] })], 'Yoham_123', { now });
   const chess = new Chess(), before = chess.fen();
   assert.equal(selectNahoyMove(chess, [{ uci: 'e2e4', scoreCp: 30 }], model, () => 0, { now }), 'd2d4');
+  assert.equal(selectNahoyBookMove(chess, model, () => 0, { now }), 'd2d4');
   assert.equal(chess.fen(), before);
   assert.equal(chess.history().length, 0);
 });
@@ -75,9 +77,26 @@ test('expired individual games are discarded at play time without discarding new
   const later = new Date(now.getTime() + 1000);
   assert.equal(nahoyModelStatus(model, { now: later }).gameCount, 1);
   assert.equal(selectNahoyMove(new Chess(), [], model, () => 0, { now: later }), 'e2e4');
+  assert.equal(selectNahoyBookMove(new Chess(), model, () => 0, { now: later }), 'e2e4');
   const expired = new Date('2028-01-01T00:00:00Z');
   assert.equal(nahoyModelStatus(model, { now: expired }).ready, false);
   assert.equal(selectNahoyMove(new Chess(), ['e2e4'], model, () => 0, { now: expired }), null);
+  assert.equal(selectNahoyBookMove(new Chess(), model, () => 0, { now: expired }), null);
+});
+
+test('observed-only selection covers all phases and returns null off script without mutating the board', () => {
+  const model = buildNahoyModel([record()], 'Yoham_123', { now });
+  const middle = new Chess('rnbqkbnr/ppp1pppp/8/3p4/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 20');
+  const ending = new Chess('7k/P7/7K/8/8/8/8/8 w - - 0 40');
+  model.samples[0].observations.push([positionKey(middle), 'd2d4'], [positionKey(ending), 'a7a8n']);
+  for (const [chess, expected] of [[new Chess(), 'e2e4'], [middle, 'd2d4'], [ending, 'a7a8n']]) {
+    const before = chess.fen();
+    assert.equal(selectNahoyBookMove(chess, model, () => 0, { now }), expected);
+    assert.equal(chess.fen(), before);
+  }
+  const unseen = new Chess(); unseen.move('a3');
+  assert.equal(selectNahoyBookMove(unseen, model, () => 0, { now }), null);
+  assert.equal(selectNahoyBookMove(new Chess(), null, () => 0, { now }), null);
 });
 
 test('phase classification covers opening, middlegame and low-material endgame; promotion is recognized', () => {
@@ -131,6 +150,8 @@ test('profile description reports actual eligible dates and count after samples 
   assert.match(later, /1 eligible completed public game, from Dec 20, 2026 through Dec 20, 2026/);
   assert.doesNotMatch(later, /Dec 20, 2025/);
   assert.match(later, /rolling past 12 months/);
+  assert.match(later, /Recorded choices follow Yohan.*off script, Stockfish uses a 1760 engine target/);
+  assert.match(later, /approximate, not measured playing strength or an official rating/);
 });
 
 test('profile freshness is shown only after 30 days and unavailable profiles never claim a sample', () => {

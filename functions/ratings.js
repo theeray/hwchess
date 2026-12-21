@@ -6,7 +6,7 @@ export const START_RATING=1000;
 export const RATING_K=32;
 export const PROVISIONAL_GAMES=10;
 export const RATING_SYSTEM='headwaters-elo-v1';
-export const BOT_RATINGS=Object.freeze({babe:600,lucette:900,paul:1200,nahoy:1300});
+export const BOT_RATINGS=Object.freeze({babe:600,lucette:900,paul:1200,nahoy:1760});
 export const MAX_PRACTICE_PLIES=1200;
 const ensure=(condition,message)=>{if(!condition)throw new Error(message);};
 const count=value=>Number.isSafeInteger(value)&&value>=0?value:0;

@@ -1,6 +1,7 @@
 import {hasVerifiedIdentity} from '../functions/auth-identity.js';
 import {randomId} from '../functions/engine.js';
 import {practiceOwner} from './game-history.js';
+import {normalizeSenderColor} from '../functions/game-core.js';
 export const session={configured:!!window.HEADWATERS_FIREBASE,user:null,member:null,verified:false,admin:false,ready:false};
 let auth,db,storage,functions,api,notify=()=>{};
 export async function initialize(onChange){notify=onChange;if(!session.configured){session.ready=true;return;}
@@ -12,6 +13,7 @@ export async function initialize(onChange){notify=onChange;if(!session.configure
  }catch(e){session.ready=true;session.error='Online services could not load. Please try again later.';notify();}
 }
 export async function call(name,data){if(!session.configured||!functions)throw new Error('Online services are not connected yet.');return (await api.httpsCallable(functions,name)(data)).data;}
+export async function createChallenge(data){return call('challengeMember',{...data,senderColor:normalizeSenderColor(data?.senderColor)});}
 export async function saveOwnedPracticeGame(data){if(!data?.ownerUid||practiceOwner(session)!==data.ownerUid)throw new Error('Sign in with the member account that started this game.');return call('savePracticeGame',data);}
 export async function login(email,password){await api.signInWithEmailAndPassword(auth,email,password);}
 export async function signup(email,password){const {user}=await api.createUserWithEmailAndPassword(auth,email,password);await api.sendEmailVerification(user);}

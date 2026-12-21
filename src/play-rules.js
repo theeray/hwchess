@@ -3,7 +3,8 @@ export const BOT_LEVELS = Object.freeze({
   babe: Object.freeze({skill:0,depth:2,time:150,randomChance:0.31}),
   lucette: Object.freeze({skill:1,depth:4,time:280,randomChance:0}),
   paul: Object.freeze({skill:4,depth:7,time:500,randomChance:0}),
-  nahoy: Object.freeze({skill:4,depth:8,time:800,randomChance:0})
+  // Native engine target off book, not a measured human rating. Do not add a shallow depth cap.
+  nahoy: Object.freeze({skill:20,elo:1760,time:3000,randomChance:0})
 });
 
 export const PROMOTION_PIECES = Object.freeze(['q','r','b','n']);

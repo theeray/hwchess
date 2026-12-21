@@ -27,7 +27,8 @@ test('member ratings use the same pre-game snapshot and exactly opposite rounded
 
 test('all four bots count in the same pool against fixed website-only reference ratings',()=>{
  assert.deepEqual(Object.keys(BOT_RATINGS),['babe','lucette','paul','nahoy']);assert.ok(Object.isFrozen(BOT_RATINGS));
- assert.ok(BOT_RATINGS.babe<BOT_RATINGS.lucette&&BOT_RATINGS.lucette<BOT_RATINGS.paul);
+ assert.ok(BOT_RATINGS.babe<BOT_RATINGS.lucette&&BOT_RATINGS.lucette<BOT_RATINGS.paul&&BOT_RATINGS.paul<BOT_RATINGS.nahoy);
+ assert.equal(BOT_RATINGS.nahoy,1760);
  for(const bot of Object.keys(BOT_RATINGS)){
   const change=rateBotGame({clubRating:1100,ratedGames:PROVISIONAL_GAMES-1},bot,'win');
   assert.equal(change.before,1100);assert.equal(change.opponentBefore,BOT_RATINGS[bot]);assert.equal(change.opponentAfter,BOT_RATINGS[bot]);

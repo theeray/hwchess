@@ -11,9 +11,11 @@ New members start at **1,000**. Elo uses a fixed **K = 32**, a 400-point expecte
 | Babe | 600 |
 | Lucette | 900 |
 | Paul | 1,200 |
-| Nahoy | 1,300 |
+| Nahoy | 1,760 |
 
-These are initial website calibration choices, not measured playing-strength estimates. Keep them ordered with the bot difficulty settings. A reference change applies to future games only; each saved result retains the reference and calculation version that produced its rating change.
+These are website calibration choices, not measured playing-strength estimates. Keep them ordered with the bot difficulty settings. A reference change applies to future games only; each saved result retains the reference and calculation version that produced its rating change.
+
+Nahoy's reference increased from 1,300 to 1,760 with the December 21, 2026 off-script strength update. This matches the new engine target for future website results; it does not certify an official rating or change any previously saved result.
 
 Only completed games count. Member games use server-validated moves, clocks, checkmate/draw detection and resignations. Computer-game outcomes are recomputed from their legal move history or resignation; a client-supplied result or rating is never accepted. Resetting or abandoning an active board does not award a result or change a rating. Opening lessons and tournament bracket results do not affect this pool.
 

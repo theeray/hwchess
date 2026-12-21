@@ -190,7 +190,7 @@ export function describeNahoyModel(model, { now = new Date(), timeZone = 'Americ
   const freshness = status.needsRefresh
     ? 'This profile is over 30 days old; it needs a refresh to include newer games.'
     : 'Newer games are included when the profile is refreshed.';
-  return `Source: ${status.username} on Chess.com. Model imported ${date(status.generatedAt)}. ${status.gameCount.toLocaleString('en-US')} eligible completed public ${status.gameCount === 1 ? 'game' : 'games'}, from ${date(status.from)} through ${date(status.to)}. ${freshness} Only games still within the rolling past 12 months are used. Unrated, experimental style imitation; it does not reproduce Yohan’s judgment. Not affiliated with Chess.com.`;
+  return `Source: ${status.username} on Chess.com. Model imported ${date(status.generatedAt)}. ${status.gameCount.toLocaleString('en-US')} eligible completed public ${status.gameCount === 1 ? 'game' : 'games'}, from ${date(status.from)} through ${date(status.to)}. ${freshness} Only games still within the rolling past 12 months are used. Recorded choices follow Yohan’s eligible games; off script, Stockfish uses a 1760 engine target. This is approximate, not measured playing strength or an official rating, and does not reproduce Yohan’s judgment. Not affiliated with Chess.com.`;
 }
 
 export async function decodeNahoyModel(payload) {
@@ -220,14 +220,27 @@ function weighted(items, random) {
   return items.at(-1)?.uci || null;
 }
 
-/** Observed choices apply throughout a game; unseen positions use a bounded engine candidate pool and learned phase tendencies. */
+function observedMove(chess, data, legal, random) {
+  const known = [...(data.positions.get(positionKey(chess)) || [])].filter(([move]) => legal.has(move)).map(([uci, weight]) => ({ uci, weight }));
+  return known.length ? weighted(known, random) : null;
+}
+
+/** Only eligible own-side recorded choices; null means the engine must choose off book. */
+export function selectNahoyBookMove(chess, model, random = Math.random, { now = new Date() } = {}) {
+  let data;
+  try { data = compile(model, now); } catch { return null; }
+  if (!data.gameCount) return null;
+  return observedMove(chess, data, new Map(chess.moves({ verbose: true }).map(move => [uci(move), move])), random);
+}
+
+/** Statistical candidate helper retained for experiments. The native 1760 opponent uses only the observed book, then Stockfish's strength-limited bestmove. */
 export function selectNahoyMove(chess, candidateMoves, model, random = Math.random, { now = new Date() } = {}) {
   let data;
   try { data = compile(model, now); } catch { return null; }
   if (!data.gameCount) return null;
   const legal = new Map(chess.moves({ verbose: true }).map(move => [uci(move), move]));
-  const known = [...(data.positions.get(positionKey(chess)) || [])].filter(([move]) => legal.has(move)).map(([uci, weight]) => ({ uci, weight }));
-  if (known.length) return weighted(known, random);
+  const known = observedMove(chess, data, legal, random);
+  if (known) return known;
   const candidates = [...new Map((candidateMoves || []).map(candidate => typeof candidate === 'string' ? { uci: candidate } : candidate).filter(candidate => candidate && legal.has(candidate.uci)).map(candidate => [candidate.uci, candidate])).values()];
   if (!candidates.length) return null;
   const style = data.styles[nahoyPhase(chess)], best = Math.max(...candidates.filter(candidate => Number.isFinite(candidate.scoreCp)).map(candidate => candidate.scoreCp), -100000);

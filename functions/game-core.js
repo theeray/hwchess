@@ -1,7 +1,16 @@
 import {Chess} from 'chess.js';import {assert} from './engine.js';
 export const MODES={blitz:{label:'Blitz · 3 + 2',initialMs:180000,incrementMs:2000},rapid:{label:'Rapid · 10 + 5',initialMs:600000,incrementMs:5000},untimed:{label:'No time limit',initialMs:null,incrementMs:0},correspondence:{label:'14 days per move',initialMs:1209600000,incrementMs:0}};
+export function normalizeSenderColor(value='w'){assert(value==='w'||value==='b','Choose White or Black for your pieces.');return value;}
+export function challengePlayers(challenge,legacySenderColor){
+ const senderColor=challenge.senderColor===undefined?legacySenderColor:challenge.senderColor;
+ // Old invitations advertised randomized colors. The acceptance handler must
+ // supply their one-time random choice; new invitations always store a choice.
+ assert(senderColor==='w'||senderColor==='b','Choose White or Black for the challenger.');
+ const senderWhite=senderColor==='w';
+ return {senderColor,whiteUid:senderWhite?challenge.fromUid:challenge.toUid,blackUid:senderWhite?challenge.toUid:challenge.fromUid,whiteName:senderWhite?challenge.fromName:challenge.toName,blackName:senderWhite?challenge.toName:challenge.fromName};
+}
 export function loadGame(g){const chess=new Chess();if(g.pgn)chess.loadPgn(g.pgn);return chess;}
-export function createGame({id,whiteUid,blackUid,whiteName,blackName,mode},now){assert(MODES[mode],'Choose a supported time control.');assert(whiteUid!==blackUid,'Choose another member.');const chess=new Chess();return {id,type:'member',participantUids:[whiteUid,blackUid],whiteUid,blackUid,whiteName,blackName,mode,status:'active',fen:chess.fen(),pgn:'',revision:0,whiteMs:MODES[mode].initialMs,blackMs:MODES[mode].initialMs,turnStartedAt:now,drawOfferedBy:null,winnerUid:null,reason:null,completedAtMs:null};}
+export function createGame({id,whiteUid,blackUid,whiteName,blackName,mode},now){assert(Object.hasOwn(MODES,mode),'Choose a supported time control.');assert(whiteUid!==blackUid,'Choose another member.');const chess=new Chess();return {id,type:'member',participantUids:[whiteUid,blackUid],whiteUid,blackUid,whiteName,blackName,mode,status:'active',fen:chess.fen(),pgn:'',revision:0,whiteMs:MODES[mode].initialMs,blackMs:MODES[mode].initialMs,turnStartedAt:now,drawOfferedBy:null,winnerUid:null,reason:null,completedAtMs:null};}
 export function remainingMs(g,color,now){if(g.mode==='untimed')return null;const base=color==='w'?g.whiteMs:g.blackMs;const activeColor=g.fen.split(' ')[1];return Math.max(0,base-(g.status==='active'&&activeColor===color?Math.max(0,now-g.turnStartedAt):0));}
 function finish(g,winnerUid,reason,now){return {...g,status:'completed',winnerUid,reason,completedAtMs:now,drawOfferedBy:null};}
 function canMate(chess,color){const pieces=chess.board().flat().filter(p=>p&&p.color===color&&p.type!=='k');return pieces.length>0&&!chess.isInsufficientMaterial();}

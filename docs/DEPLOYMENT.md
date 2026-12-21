@@ -14,6 +14,8 @@
 
 Current release scope is **free Spark Hosting only**. Keep billing disabled and do not deploy Functions, Firestore or Storage as part of this update. The Trompowsky course is static browser training and requires no account, paid service or backend activation.
 
+Bot White/Black selection and Nahoy's off-script 1,760 engine target also run entirely in the browser and ship through Hosting. The member challenge color choice additionally updates the challenge callables; it becomes usable only with the matching account backend. That backend remains disconnected under the current no-payment requirement. A Hosting publication does not activate member challenges or their new color setting.
+
 Use Node.js 24.12 or newer and an authenticated Firebase CLI or Cloud Shell opened under the Digital Corps Google account. From an up-to-date checkout, run:
 
 ```sh
