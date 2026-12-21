@@ -5,6 +5,7 @@
 - **Headwaters logo:** user-supplied `xkfy9w8t8xy9WwWkGqbI9F9vj6jNVMRRWkCJ0ddw.jpg`.
 - **TAD logo:** established `assets/tad-horizontal-logo.png` from the user's TAD Lab Manager project, reused for the same organization.
 - **Babe, Lucette and Paul opponent art:** the existing generated trophy concepts from this project; illustrations, not photographs of the physical statues.
+- **Nahoy opponent art:** user-approved, AI-generated trophy illustration based on the supplied Yohan portrait and the club's existing trophy concepts. The white-haired, blue-skinned character is stored in `public/characters/nahoy.png`; the original portrait is not included in the repository.
 - **Playing pieces:** Chess.com Neo assets, matching the user's provided board reference and explicit request to copy those pieces. Local copies fetched from `https://images.chesscomfiles.com/chess-themes/pieces/neo/150/{w,b}{p,n,b,r,q,k}.png`. Attribution does not transfer ownership; these are third-party assets, not original club artwork.
 - **Stockfish.js 19.0.1:** https://github.com/nmrugg/stockfish.js/tree/v19.0.1. GPL-3.0 license, unmodified lite single-thread JS/WASM, and corresponding tagged source archive are distributed in `public/engine/`. The in-game license/source links point to these local files.
 - **chess.js:** https://github.com/jhlywa/chess.js, BSD-2-Clause. License retained in `docs/licenses/chess-js.txt`.
