@@ -4,69 +4,50 @@
 
 - Source: https://github.com/theeray/hwchess.
 - Firebase project: **hwchess-ad447**, managed with the Digital Corps Google account.
-- Existing live Hosting site: https://hwchess-ad447.web.app.
-- **hwchess.web.app is not in use.** Do not create, reserve, or switch to that site during this update.
-- A commit in GitHub does not publish the website. A successful Hosting deployment is required for source changes to reach the live site.
+- Primary Hosting destination: https://hwchess.web.app, site ID **hwchess**, created on December 21, 2026.
+- Previous addresses: https://hwchess-ad447.web.app and https://hwchess-ad447.firebaseapp.com. The deployment helper replaces their Hosting content with permanent redirects after the new club site publishes successfully.
+- A commit in GitHub does not publish the website. A successful Hosting deployment is required for source changes to reach either site.
 - `public/firebase-config.js` currently sets `window.HEADWATERS_FIREBASE = null`. Registration, cloud records, and administrator controls remain disconnected until the backend is configured and deployed.
 - Authorized administrators pending activation and access verification: **Eric Carlson, Dan Batson, Yohan, and Chris Maloney**. Keep their personal sign-in contacts out of this public repository.
 
 ## Publish the public website
 
-Use Node.js 22 and an authenticated Firebase CLI or the Firebase console's Cloud Shell. From an up-to-date checkout, run:
+Use Node.js 22 and an authenticated Firebase CLI or Cloud Shell opened under the Digital Corps Google account. From an up-to-date checkout, run:
 
 ```sh
 bash scripts/deploy-hosting.sh
 ```
 
-The helper resolves the repository location from its own path, runs `npm ci` and `npm run build`, then publishes only Hosting:
+The helper runs `npm ci` and `npm run build`, publishes the `club` target first, then publishes the `legacy` redirects:
 
 ```sh
-npx -y firebase-tools@latest deploy --project hwchess-ad447 --only hosting --non-interactive
+npx -y firebase-tools@latest deploy --project hwchess-ad447 --only hosting:club --non-interactive
+npx -y firebase-tools@latest deploy --project hwchess-ad447 --only hosting:legacy --non-interactive
 ```
 
-It does not update Git, create another Hosting site, activate administrator claims, or provision backend services. Review local changes before updating an existing checkout; the helper does not reset or overwrite the working tree.
+The mappings are stored in `.firebaserc`: `club → hwchess`, `legacy → hwchess-ad447`. Both are within the same Firebase project. The order keeps the previous site available if the new club deployment fails. The helper does not update Git, create Hosting sites, activate administrator claims, or provision backend services. It does not reset or overwrite an existing working tree.
 
-After deployment, open https://hwchess-ad447.web.app and check the February 28, 2027 event, the 1–5 pm time, and Dan Batson's name on Home and Visit. Reload the page if it was already open.
+After both deployments succeed:
 
-### Cloud Shell from the Firebase console
+- Open https://hwchess.web.app/#play and confirm Babe, Lucette, Paul, and Nahoy appear. Open Nahoy and play several moves to verify the model and chess engine load.
+- Check the February 28, 2027 event, the 1–5 pm time, and Dan Batson's name on Home and Visit.
+- Open both previous domains and verify they reach the new address. Check the root, `#visit`, and a nested calendar/asset path. The explicit root redirect handles `/`; the second redirect preserves remaining paths. Firebase's reserved `/__/*` service routes are managed by Firebase and take precedence over these redirects.
+- Reload any page that was already open. Only a successful deploy and live checks establish that the changes are published.
 
-1. Open https://console.firebase.google.com/project/hwchess-ad447/overview using the Digital Corps account.
-2. Open the console's **Cloud Shell** terminal. Google manages authentication there; use its authorization prompt if shown. No authorization code or credential needs to be copied into chat.
-3. In Cloud Shell, clone the repository into a new directory and run the helper:
+### Publish from Cloud Shell
 
-```sh
-git clone https://github.com/theeray/hwchess.git hwchess-redeploy
-cd hwchess-redeploy
-bash scripts/deploy-hosting.sh
-```
+Open Cloud Shell using **digitalcorps.bsu@gmail.com**. The account that opens Cloud Shell matters: signing into `gcloud` as another account does not necessarily change the default credentials Firebase uses. A new Cloud Shell session under the correct Google account may be needed after switching accounts.
 
-If `hwchess-redeploy` already exists, choose another unused directory name or review and update that checkout before running the helper. Do not delete, reset, or overwrite existing work to deploy.
+Google manages Cloud Shell authorization; approve its authorization prompt if shown. `firebase login:list` lists separately stored Firebase CLI accounts only. An empty list does not mean Cloud Shell's managed credentials are unavailable.
 
-Start Cloud Shell from the Firebase console rather than a repository-cloning `cloudshell_git_repo` link. Such links can open an isolated environment without the account credentials needed to deploy.
-
-Google's reference: [Cloud Shell in the Firebase console](https://firebase.google.com/docs/cloud-shell).
-
-### Publish from an iPhone
-
-Install Google's [Google Cloud iPhone app](https://apps.apple.com/us/app/google-cloud/id1005120814). Sign in with **digitalcorps.bsu@gmail.com**, select **hwchess / hwchess-ad447**, then tap the **Cloud Shell (`>_`) icon** beside the profile picture. Google documents this terminal in its [mobile app guide](https://support.google.com/cloud/answer/6143581?hl=en). This is another way to open Cloud Shell if the embedded browser panel fails to load.
-
-Wait for a terminal prompt and authorize Cloud Shell if Google asks. In the mobile app, an empty `gcloud auth list` does not establish that the wrong Google account is selected. Authenticate the Firebase CLI directly before deploying. First paste these commands and press Return:
-
-```bash
-nvm install 22
-nvm use 22
-npx -y firebase-tools@latest login --no-localhost
-```
-
-Open the sign-in link printed in the terminal, select **digitalcorps.bsu@gmail.com**, and follow Google's instructions. If it provides an authorization code, enter it directly in the Cloud Shell terminal, never in chat. Wait for the CLI to confirm login before continuing. If the CLI says it is already logged into another account, run `npx -y firebase-tools@latest login:add --no-localhost` and add the Digital Corps account.
-
-Then paste this entire deployment block and press Return:
+Paste the following block into the working terminal:
 
 ```bash
 (
+  nvm install 22 || exit
+  nvm use 22 || exit
   set -e
-  nvm use 22
-  npx -y firebase-tools@latest login:use digitalcorps.bsu@gmail.com
+  npx -y firebase-tools@latest hosting:sites:list --project hwchess-ad447
   hwchess_publish_dir="$(mktemp -d "$HOME/hwchess-publish.XXXXXX")"
   git clone --depth 1 --branch main https://github.com/theeray/hwchess.git "$hwchess_publish_dir"
   cd "$hwchess_publish_dir"
@@ -74,11 +55,29 @@ Then paste this entire deployment block and press Return:
 )
 ```
 
-Keep the app open until it prints **Published: https://hwchess-ad447.web.app**. The block selects the explicitly authenticated Firebase account, uses Node.js 22, and creates a new checkout without replacing existing files. It publishes the current `main` branch to the existing Hosting site.
+The first Firebase request checks access to the intended project's Hosting sites. A failed check stops the block before cloning or deploying. The block creates a fresh checkout without deleting or overwriting existing work.
 
-If Firebase reports **Failed to authenticate**, run `npx -y firebase-tools@latest login --no-localhost` in the same terminal. Follow Google's link, select the Digital Corps account, and enter any authorization code directly into that terminal; never put credentials or codes in chat. Then paste the deployment block again.
+Keep the terminal open until it prints **Published: https://hwchess.web.app** and the previous-address redirect confirmation. A site listing proves access to read the Hosting sites; only successful deployment output and live checks confirm publication.
 
-This deploys only the public website. Membership applications, editable Chess.com profile links, member sharing, and live Swiss administration still require the separate backend activation below. The current null Firebase configuration keeps those services disconnected; a successful Hosting deployment alone does not activate them.
+If access is denied, check `gcloud auth list` and `npx -y firebase-tools@latest login:list`. Do not assume changing the active gcloud account changed Firebase's default credentials. Reopen Cloud Shell with the Digital Corps Google account or authenticate the Firebase CLI explicitly.
+
+Google's references: [Cloud Shell in the Firebase console](https://firebase.google.com/docs/cloud-shell), [default credentials in cloud development environments](https://cloud.google.com/docs/authentication/set-up-adc-cloud-dev-environment), and [multiple Hosting sites](https://firebase.google.com/docs/hosting/multisites).
+
+### Publish from an iPhone
+
+Install Google's [Google Cloud iPhone app](https://apps.apple.com/us/app/google-cloud/id1005120814). Sign in with **digitalcorps.bsu@gmail.com**, select **hwchess / hwchess-ad447**, then tap the **Cloud Shell (`>_`) icon** beside the profile picture. Google documents this terminal in its [mobile app guide](https://support.google.com/cloud/answer/6143581?hl=en).
+
+Use the same Cloud Shell deployment block above. The initial site-access check will stop on an authentication error.
+
+If explicit Firebase CLI authentication is needed, run:
+
+```bash
+npx -y firebase-tools@latest login --no-localhost
+```
+
+Open the fresh link from that still-running attempt, select the Digital Corps account, and enter the resulting code directly at the waiting terminal prompt. **Ctrl+C cancels the login; it does not copy the link.** Do not paste a code at a normal `$` shell prompt or into chat. If another Firebase account is already stored, use `login:add --no-localhost` to add Digital Corps, then select the stored account with `login:use digitalcorps.bsu@gmail.com`. Do not use `login:use` when no Firebase CLI account is stored.
+
+This deploys the public website and old-address redirects. Membership applications, editable Chess.com profile links, member sharing, and live Swiss administration still require the separate backend activation below. The current null Firebase configuration keeps those services disconnected; a successful Hosting deployment alone does not activate them.
 
 ### Local authentication
 
@@ -95,7 +94,7 @@ Use `--no-localhost` only when a remote login is needed and its final code can b
 Hosting updates can be published while the backend remains disconnected. The following is a separate setup workflow; confirm billing and database/storage location before provisioning services.
 
 1. Inspect the existing `hwchess-ad447` project before creating any resources. Use Standard edition Cloud Firestore for this implementation; confirm the production edition before database operations.
-2. Enable the intended sign-in providers and configure their policies. Email accounts require verification. Phone Authentication requires the intended SMS region policy and authorized Hosting domain; no SMS is sent until a user requests a code and completes reCAPTCHA.
+2. Enable the intended sign-in providers and configure their policies. Confirm that `hwchess.web.app` and any used `hwchess.firebaseapp.com` domain are listed in Authentication's authorized domains; adding a Hosting site does not by itself verify the sign-in setup. Email accounts require verification. Phone Authentication requires the intended SMS region policy and authorized Hosting domain; no SMS is sent until a user requests a code and completes reCAPTCHA.
 3. Configure verification and password-reset email sender/templates. Create or retrieve the web app's public Firebase config and put it in `public/firebase-config.js`. Client config is public; service-account credentials are not.
 4. Configure Firestore, Storage, and Functions as needed. Functions use `us-central1`; update both backend options and `src/cloud.js` if a different region is chosen.
 5. Deploy the included rules and indexes with the backend. Storage rules consult parent Firestore album/photo documents; enable the required cross-service rules permission during deployment. Configure bucket CORS from `docs/storage-cors.example.json` for the actual Hosting origins. Photo reads use authenticated blobs, not permanent public download tokens.

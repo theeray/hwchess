@@ -1,6 +1,6 @@
 # Headwaters Chess Club
 
-A website and chess application for the Bemidji club, maintained in [theeray/hwchess](https://github.com/theeray/hwchess) and hosted with classic Firebase Hosting at [hwchess-ad447.web.app](https://hwchess-ad447.web.app). The Firebase project is **hwchess-ad447**. The future name **hwchess.web.app** is not in use; do not create or switch to that site during a routine update.
+A website and chess application for the Bemidji club, maintained in [theeray/hwchess](https://github.com/theeray/hwchess) and deployed with classic Firebase Hosting. The primary Hosting destination is [hwchess.web.app](https://hwchess.web.app), within Firebase project **hwchess-ad447**. The deployment helper publishes the club site first, then redirects the previous `hwchess-ad447.web.app` and `hwchess-ad447.firebaseapp.com` addresses to it.
 
 ## Current state
 
@@ -25,7 +25,7 @@ Real account registration, member play, administrator controls, and persistent r
 
 ## Run locally
 
-Use Node 22 for parity with the Functions runtime. Java 21 is needed for current Firebase emulators.
+Use Node 22 for parity with the Functions runtime. Java 25 or newer is needed for the latest Firebase CLI's emulators.
 
 ```sh
 npm ci
@@ -49,7 +49,7 @@ From an authenticated checkout, run:
 bash scripts/deploy-hosting.sh
 ```
 
-The helper installs dependencies, builds the website, and deploys only Hosting to **hwchess-ad447**. It does not activate accounts or backend services. The [deployment guide](docs/DEPLOYMENT.md) includes a Firebase console Cloud Shell option that avoids transferring a sign-in code into chat.
+The helper installs dependencies, builds the website, and publishes only Hosting: the `club` target at **hwchess.web.app**, followed by the `legacy` target's redirects. Both belong to project **hwchess-ad447**. It does not activate accounts or backend services. The [deployment guide](docs/DEPLOYMENT.md) includes a Firebase console Cloud Shell option that avoids transferring a sign-in code into chat.
 
 ## Practical limits
 

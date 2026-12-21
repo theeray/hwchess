@@ -1,0 +1,14 @@
+{
+  "targets": {
+    "hwchess-ad447": {
+      "hosting": {
+        "club": [
+          "hwchess"
+        ],
+        "legacy": [
+          "hwchess-ad447"
+        ]
+      }
+    }
+  }
+}
