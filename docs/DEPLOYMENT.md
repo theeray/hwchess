@@ -14,22 +14,23 @@
 
 Current release scope is **free Spark Hosting only**. Keep billing disabled and do not deploy Functions, Firestore or Storage as part of this update. The Trompowsky course is static browser training and requires no account, paid service or backend activation.
 
-Use Node.js 22 and an authenticated Firebase CLI or Cloud Shell opened under the Digital Corps Google account. From an up-to-date checkout, run:
+Use Node.js 24.12 or newer and an authenticated Firebase CLI or Cloud Shell opened under the Digital Corps Google account. From an up-to-date checkout, run:
 
 ```sh
-bash scripts/deploy-hosting.sh
+npm ci --include=dev
+FIREBASE_HOSTING_UPLOAD_CONCURRENCY=1 npm run deploy:public
 ```
 
-The helper runs `npm ci` and `npm run build`, uploads one file at a time by default for reliability, publishes the `club` target first, then publishes the `legacy` redirects:
+This builds the website and uses the locked CLI to publish only `hosting:club`. The existing legacy redirects do not need to be republished for an ordinary website update. The optional `bash scripts/deploy-hosting.sh` helper also refreshes those redirects, in this order:
 
 ```sh
-npx -y firebase-tools@latest deploy --project hwchess-ad447 --only hosting:club --non-interactive
-npx -y firebase-tools@latest deploy --project hwchess-ad447 --only hosting:legacy --non-interactive
+npm exec -- firebase deploy --project hwchess-ad447 --only hosting:club --non-interactive
+npm exec -- firebase deploy --project hwchess-ad447 --only hosting:legacy --non-interactive
 ```
 
 The mappings are stored in `.firebaserc`: `club → hwchess`, `legacy → hwchess-ad447`. Both are within the same Firebase project. The order keeps the previous site available if the new club deployment fails. The helper does not update Git, create Hosting sites, activate administrator claims, or provision backend services. It does not reset or overwrite an existing working tree.
 
-After both deployments succeed:
+After publication succeeds:
 
 - Open https://hwchess.web.app/#play and confirm Babe, Lucette, Paul, and Nahoy appear. Open Nahoy and play several moves to verify the model and chess engine load.
 - Check regular Sunday hours of 1–4 pm, the February 28, 2027 tournament's unchanged 1–5 pm time, and Dan Batson's name on Home and Visit.
@@ -47,22 +48,23 @@ Paste the following block into the working terminal:
 
 ```bash
 (
-  nvm install 22 || exit
-  nvm use 22 || exit
+  nvm install 24 || exit
+  nvm use 24 || exit
   set -e
-  npx -y firebase-tools@latest hosting:sites:list --project hwchess-ad447
   hwchess_publish_dir="$(mktemp -d "$HOME/hwchess-publish.XXXXXX")"
   git clone --depth 1 --branch main https://github.com/theeray/hwchess.git "$hwchess_publish_dir"
   cd "$hwchess_publish_dir"
-  bash scripts/deploy-hosting.sh
+  npm ci --include=dev
+  npm exec -- firebase hosting:sites:list --project hwchess-ad447
+  FIREBASE_HOSTING_UPLOAD_CONCURRENCY=1 npm run deploy:public
 )
 ```
 
-The first Firebase request checks access to the intended project's Hosting sites. A failed check stops the block before cloning or deploying. The block creates a fresh checkout without deleting or overwriting existing work.
+The first Firebase request checks access to the intended project's Hosting sites using the installed CLI. A failed check stops the block before deploying. The block creates a fresh checkout without deleting or overwriting existing work.
 
-Keep the terminal open until it prints **Published: https://hwchess.web.app** and the previous-address redirect confirmation. A site listing proves access to read the Hosting sites; only successful deployment output and live checks confirm publication.
+Keep the terminal open until it prints **Deploy complete!** and **Hosting URL: https://hwchess.web.app**. A site listing proves access to read the Hosting sites; only successful deployment output and live checks confirm publication.
 
-If access is denied, check `gcloud auth list` and `npx -y firebase-tools@latest login:list`. Do not assume changing the active gcloud account changed Firebase's default credentials. Reopen Cloud Shell with the Digital Corps Google account or authenticate the Firebase CLI explicitly.
+If access is denied, check `gcloud auth list` and `npx -y firebase-tools@16.0.1 login:list`. Do not assume changing the active gcloud account changed Firebase's default credentials. Reopen Cloud Shell with the Digital Corps Google account or authenticate the Firebase CLI explicitly.
 
 Google's references: [Cloud Shell in the Firebase console](https://firebase.google.com/docs/cloud-shell), [default credentials in cloud development environments](https://cloud.google.com/docs/authentication/set-up-adc-cloud-dev-environment), and [multiple Hosting sites](https://firebase.google.com/docs/hosting/multisites).
 
@@ -75,22 +77,22 @@ Use the same Cloud Shell deployment block above. The initial site-access check w
 If explicit Firebase CLI authentication is needed, run:
 
 ```bash
-npx -y firebase-tools@latest login --no-localhost
+npx -y firebase-tools@16.0.1 login --no-localhost
 ```
 
 Open the fresh link from that still-running attempt, select the Digital Corps account, and enter the resulting code directly at the waiting terminal prompt. **Ctrl+C cancels the login; it does not copy the link.** Do not paste a code at a normal `$` shell prompt or into chat. If another Firebase account is already stored, use `login:add --no-localhost` to add Digital Corps, then select the stored account with `login:use digitalcorps.bsu@gmail.com`. Do not use `login:use` when no Firebase CLI account is stored.
 
-This deploys the public website and old-address redirects. Membership applications, editable Chess.com profile links, member sharing, and live Swiss administration still require the separate backend activation below. The current null Firebase configuration keeps those services disconnected; a successful Hosting deployment alone does not activate them.
+This deploys the public website; the old-address redirects remain in place. Membership applications, editable Chess.com profile links, member sharing, and live Swiss administration still require the separate backend activation below. The current null Firebase configuration keeps those services disconnected; a successful Hosting deployment alone does not activate them.
 
 ### Local authentication
 
 On a trusted computer, authenticate with:
 
 ```sh
-npx -y firebase-tools@latest login
+npx -y firebase-tools@16.0.1 login
 ```
 
-Use `--no-localhost` only when a remote login is needed and its final code can be entered directly into the CLI. Never place credentials or authorization codes in source control or chat. Run the Hosting helper after authentication succeeds.
+Use `--no-localhost` only when a remote login is needed and its final code can be entered directly into the CLI. Never place credentials or authorization codes in source control or chat. After authentication succeeds, use the Hosting-only `npm run deploy:public` command from an installed, up-to-date checkout.
 
 ## Backend activation
 
@@ -103,20 +105,20 @@ Hosting updates can be published while the backend remains disconnected. The fol
 5. Deploy the included rules and indexes with the backend. Storage rules consult parent Firestore album/photo documents; enable the required cross-service rules permission during deployment. Configure bucket CORS from `docs/storage-cors.example.json` for the actual Hosting origins. Photo reads use authenticated blobs, not permanent public download tokens.
 6. Run the complete emulator checks before the backend deployment:
 
-Use Node.js 22 and Java 25 or newer for the latest Firebase CLI's emulators.
+Use Node.js 24.12 or newer and Java 25 or newer for the latest Firebase CLI's emulators.
 
 ```sh
 npm ci
 npm --prefix functions ci
 npm test
 npm run build
-npx -y firebase-tools@latest emulators:exec --project demo-headwaters --only auth,firestore,storage,functions 'node --test tests/rules.test.js && node --test functions/integration.test.mjs'
+npm exec -- firebase emulators:exec --project demo-headwaters --only auth,firestore,storage,functions 'node --test tests/rules.test.js && node --test functions/integration.test.mjs'
 ```
 
 After the project setup is complete and backend deployment is authorized:
 
 ```sh
-npx -y firebase-tools@latest deploy --project hwchess-ad447 --only firestore,storage,functions,hosting
+npx -y firebase-tools@16.0.1 deploy --project hwchess-ad447 --only firestore,storage,functions,hosting
 ```
 
 ## Administrator activation
@@ -136,7 +138,7 @@ Before declaring account features live, independently verify all four administra
 
 ## GitHub verification
 
-`.github/workflows/verify.yml` runs unit tests, the build, and the complete Firebase emulator checks. It does not publish to Hosting. No automatic deployment workflow or deployment credential is embedded in the repository.
+`.github/workflows/verify.yml` runs dependency audits, unit tests, the build, and the complete Firebase emulator checks on Node 24, plus a separate Node 22 Functions import/authentication-gate smoke check. It does not publish to Hosting. No automatic deployment workflow or deployment credential is embedded in the repository.
 
 ## Swiss and Nahoy update
 

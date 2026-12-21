@@ -26,7 +26,7 @@ Real account registration, member play, administrator controls, and persistent r
 
 ## Run locally
 
-Use Node 22 for parity with the Functions runtime. Java 25 or newer is needed for the latest Firebase CLI's emulators.
+Use Node.js **24.12 or newer** for the website build, Firebase client SDK and test tools. The undeployed Functions code retains its Node 22 runtime and has a separate compatibility check. Java 25 or newer is needed for the emulator suite.
 
 ```sh
 npm ci
@@ -37,20 +37,21 @@ npm run dev
 Run `npm test` for domain tests and `npm run build` for the static build. A managed preview can use the root Vite project. For server tests:
 
 ```sh
-npx -y firebase-tools@latest emulators:exec --project demo-headwaters --only auth,firestore,storage,functions 'node --test tests/rules.test.js && node --test functions/integration.test.mjs'
+npm exec -- firebase emulators:exec --project demo-headwaters --only auth,firestore,storage,functions 'node --test tests/rules.test.js && node --test functions/integration.test.mjs'
 ```
 
 See [verification](docs/VERIFICATION.md) for completed checks and environment limitations, [deployment](docs/DEPLOYMENT.md) for setup, and [assets](docs/ASSETS.md) for provenance.
 
 ## Publish a website update
 
-From an authenticated checkout, run:
+From an authenticated checkout using Node 24.12 or newer, publish only the public club site:
 
 ```sh
-bash scripts/deploy-hosting.sh
+npm ci --include=dev
+npm run deploy:public
 ```
 
-The helper installs dependencies, builds the website, and publishes only Hosting: the `club` target at **hwchess.web.app**, followed by the `legacy` target's redirects. Both belong to project **hwchess-ad447**. It does not activate accounts or backend services. The [deployment guide](docs/DEPLOYMENT.md) includes a Firebase console Cloud Shell option that avoids transferring a sign-in code into chat.
+`deploy:public` builds the site and uses the locked, tested Firebase CLI to publish only `hosting:club` at **hwchess.web.app**, within project **hwchess-ad447**. It does not activate accounts, billing or backend services. The optional `bash scripts/deploy-hosting.sh` helper also refreshes the existing legacy redirects. The [deployment guide](docs/DEPLOYMENT.md) includes a Firebase console Cloud Shell option that avoids transferring a sign-in code into chat.
 
 ## Practical limits
 
@@ -59,3 +60,5 @@ Swiss uses a club pairing system, not a certified FIDE Dutch implementation; its
 The tournament desk is available at `#desk`. With the backend disconnected, it is clearly marked as a browser-session demo and does not publish club records. With a verified admin and configured backend, it opens independent live tournaments. Backend format/action changes require redeploying the Functions code as well as Hosting.
 
 Membership applications include an optional Chess.com profile link. Adding one shares it with approved members in the club lobby; members can edit or remove it from My membership. Links open Chess.com, where the visitor chooses Add Friend. The site does not collect Chess.com passwords or send friend requests automatically. This feature requires the connected backend and the `updateMemberProfile` callable. See the [iPhone publishing instructions](docs/DEPLOYMENT.md#publish-from-an-iphone) for Hosting updates.
+
+Dependency maintenance is documented in [DEPENDENCIES.md](docs/DEPENDENCIES.md). Run `npm run audit:dependencies` to check both lockfiles; CI runs the same full audit, regression tests and build before release.

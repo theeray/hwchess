@@ -64,3 +64,12 @@
 .rating-change{display:inline-block;margin-left:8px;font-weight:600}.rating-change.positive{color:#28573d}.rating-change.negative{color:#8e352e}
 @media(max-width:850px){.club-rating-card{grid-template-columns:1fr 1.5fr;gap:24px;padding:26px}.club-rating-card strong{font-size:65px}.record-summaries{grid-template-columns:1fr}.sync-summary{align-items:flex-start;flex-direction:column;gap:12px}}
 @media(max-width:600px){.club-rating-card{grid-template-columns:1fr;padding:24px;gap:22px}.club-rating-card h2{font-size:29px}.club-rating-card strong{font-size:68px}.record-summaries .stat-tiles>div{padding:18px 13px}.game-record-meta{grid-template-columns:1fr;gap:10px}.rating-change{margin:6px 0 0;display:block}.bot-records h2{font-size:29px}}
+
+/* The player bar shows faces; the large opponent cards keep the full trophies. */
+.player-bar .opponent-portrait{display:block;position:relative;overflow:hidden;flex:0 0 auto;width:48px;height:52px;border-radius:6px;--portrait-image-width:250%;--portrait-image-left:-75%;--portrait-image-top:0%}
+.player-bar .opponent-portrait img{position:absolute;display:block;max-width:none;width:var(--portrait-image-width);height:auto;left:var(--portrait-image-left);top:var(--portrait-image-top);object-fit:contain;object-position:0 0}
+.player-bar .opponent-portrait-babe{width:72px;height:48px;--portrait-image-width:155%;--portrait-image-left:-18%;--portrait-image-top:-4%}
+.player-bar .opponent-portrait-lucette{--portrait-image-width:260%;--portrait-image-left:-80%}
+.player-bar .opponent-portrait-paul{--portrait-image-width:245%;--portrait-image-left:-72.5%}
+.player-bar .opponent-portrait-nahoy{width:56px;--portrait-image-width:158%;--portrait-image-left:-26%}
+@media(max-width:600px){.player-bar .opponent-portrait{width:40px;height:44px}.player-bar .opponent-portrait-babe{width:60px;height:40px}.player-bar .opponent-portrait-nahoy{width:46px}}
