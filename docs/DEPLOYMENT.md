@@ -50,18 +50,23 @@ Google's reference: [Cloud Shell in the Firebase console](https://firebase.googl
 
 Install Google's [Google Cloud iPhone app](https://apps.apple.com/us/app/google-cloud/id1005120814). Sign in with **digitalcorps.bsu@gmail.com**, select **hwchess / hwchess-ad447**, then tap the **Cloud Shell (`>_`) icon** beside the profile picture. Google documents this terminal in its [mobile app guide](https://support.google.com/cloud/answer/6143581?hl=en). This is another way to open Cloud Shell if the embedded browser panel fails to load.
 
-Wait for a terminal prompt, authorize Cloud Shell if Google asks, then paste this entire block and press Return:
+Wait for a terminal prompt and authorize Cloud Shell if Google asks. In the mobile app, an empty `gcloud auth list` does not establish that the wrong Google account is selected. Authenticate the Firebase CLI directly before deploying. First paste these commands and press Return:
+
+```bash
+nvm install 22
+nvm use 22
+npx -y firebase-tools@latest login --no-localhost
+```
+
+Open the sign-in link printed in the terminal, select **digitalcorps.bsu@gmail.com**, and follow Google's instructions. If it provides an authorization code, enter it directly in the Cloud Shell terminal, never in chat. Wait for the CLI to confirm login before continuing. If the CLI says it is already logged into another account, run `npx -y firebase-tools@latest login:add --no-localhost` and add the Digital Corps account.
+
+Then paste this entire deployment block and press Return:
 
 ```bash
 (
   set -e
-  hwchess_account="$(gcloud auth list --filter=status:ACTIVE --format='value(account)')"
-  if [ "$hwchess_account" != "digitalcorps.bsu@gmail.com" ]; then
-    printf '%s\n' 'Select digitalcorps.bsu@gmail.com in Google Cloud, then reopen Cloud Shell.'
-    exit 1
-  fi
-  nvm install 22
   nvm use 22
+  npx -y firebase-tools@latest login:use digitalcorps.bsu@gmail.com
   hwchess_publish_dir="$(mktemp -d "$HOME/hwchess-publish.XXXXXX")"
   git clone --depth 1 --branch main https://github.com/theeray/hwchess.git "$hwchess_publish_dir"
   cd "$hwchess_publish_dir"
@@ -69,7 +74,7 @@ Wait for a terminal prompt, authorize Cloud Shell if Google asks, then paste thi
 )
 ```
 
-Keep the app open until it prints **Published: https://hwchess-ad447.web.app**. The block checks the selected account, uses Node.js 22, and creates a new checkout without replacing existing files. It publishes the current `main` branch to the existing Hosting site.
+Keep the app open until it prints **Published: https://hwchess-ad447.web.app**. The block selects the explicitly authenticated Firebase account, uses Node.js 22, and creates a new checkout without replacing existing files. It publishes the current `main` branch to the existing Hosting site.
 
 If Firebase reports **Failed to authenticate**, run `npx -y firebase-tools@latest login --no-localhost` in the same terminal. Follow Google's link, select the Digital Corps account, and enter any authorization code directly into that terminal; never put credentials or codes in chat. Then paste the deployment block again.
 
