@@ -39,3 +39,12 @@ Client Firestore writes are denied. Validated callables perform all member, tour
 Private records are restricted to their owner, game participants, or verified admins as appropriate. Public albums and photos need explicit publication flags; newly uploaded photo metadata starts hidden. Image uploads require verified admin claims, an existing album, approved MIME types and size bounds. Originals cannot be overwritten. Public player display names should be used instead of publishing contact details.
 
 Practice results are unrated. Client-side engines can be modified by users, so their results should never be treated as trusted tournament rankings. Membership approval is not an age-verification process; operators should obtain appropriate permission for minors' accounts and published photos.
+
+## Opening lessons and weekly hours update — December 21, 2026
+
+- All 61 domain/unit tests passed, including six learning tests that replay all 191 annotated plies and all 12 question answers.
+- Production build and JavaScript/Bash syntax checks passed.
+- Temporary jsdom component checks passed 16 scenarios: all four lesson cards, twelve complete walkthroughs, correct and alternate legal practice moves, both taught colors, twelve question answers, reply cancellation, keyboard edges/focus, and isolated saved progress. Five bundled-app checks covered routes, lifecycle, the weekly/tournament distinction, and Lucette’s statue link. jsdom is not a project dependency.
+- Weekly Sundays are 1–4 pm. The February 28, 2027 tournament remains 1–5 pm, including its calendar end time.
+- The cloud browser could not reach the local preview; these component checks do not claim a visual browser test or a live deployment.
+- Email sender configuration and actual inbox/junk placement are separate outstanding production checks; source or Hosting validation alone does not prove mail delivery.

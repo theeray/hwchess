@@ -18,7 +18,7 @@ Use Node.js 22 and an authenticated Firebase CLI or Cloud Shell opened under the
 bash scripts/deploy-hosting.sh
 ```
 
-The helper runs `npm ci` and `npm run build`, publishes the `club` target first, then publishes the `legacy` redirects:
+The helper runs `npm ci` and `npm run build`, uploads one file at a time by default for reliability, publishes the `club` target first, then publishes the `legacy` redirects:
 
 ```sh
 npx -y firebase-tools@latest deploy --project hwchess-ad447 --only hosting:club --non-interactive
@@ -30,7 +30,8 @@ The mappings are stored in `.firebaserc`: `club → hwchess`, `legacy → hwches
 After both deployments succeed:
 
 - Open https://hwchess.web.app/#play and confirm Babe, Lucette, Paul, and Nahoy appear. Open Nahoy and play several moves to verify the model and chess engine load.
-- Check the February 28, 2027 event, the 1–5 pm time, and Dan Batson's name on Home and Visit.
+- Check regular Sunday hours of 1–4 pm, the February 28, 2027 tournament's unchanged 1–5 pm time, and Dan Batson's name on Home and Visit.
+- Open `#learn`; check all four courses, a guided line, a practice move, a plan exercise, and the Black-side Sicilian board. Lucette's card and game page link to her Hackensack statue.
 - Open both previous domains and verify they reach the new address. Check the root, `#visit`, and a nested calendar/asset path. The explicit root redirect handles `/`; the second redirect preserves remaining paths. Firebase's reserved `/__/*` service routes are managed by Firebase and take precedence over these redirects.
 - Reload any page that was already open. Only a successful deploy and live checks establish that the changes are published.
 
@@ -95,7 +96,7 @@ Hosting updates can be published while the backend remains disconnected. The fol
 
 1. Inspect the existing `hwchess-ad447` project before creating any resources. Use Standard edition Cloud Firestore for this implementation; confirm the production edition before database operations.
 2. Enable the intended sign-in providers and configure their policies. Confirm that `hwchess.web.app` and any used `hwchess.firebaseapp.com` domain are listed in Authentication's authorized domains; adding a Hosting site does not by itself verify the sign-in setup. Email accounts require verification. Phone Authentication requires the intended SMS region policy and authorized Hosting domain; no SMS is sent until a user requests a code and completes reCAPTCHA.
-3. Configure verification and password-reset email sender/templates. Create or retrieve the web app's public Firebase config and put it in `public/firebase-config.js`. Client config is public; service-account credentials are not.
+3. Configure verification and password-reset email sender/templates. See `docs/EMAIL-DELIVERY.md` for the requested authenticated Gmail sender and the real-delivery test procedure; configuration and inbox placement must be verified separately from Hosting. Create or retrieve the web app's public Firebase config and put it in `public/firebase-config.js`. Client config is public; service-account credentials are not.
 4. Configure Firestore, Storage, and Functions as needed. Functions use `us-central1`; update both backend options and `src/cloud.js` if a different region is chosen.
 5. Deploy the included rules and indexes with the backend. Storage rules consult parent Firestore album/photo documents; enable the required cross-service rules permission during deployment. Configure bucket CORS from `docs/storage-cors.example.json` for the actual Hosting origins. Photo reads use authenticated blobs, not permanent public download tokens.
 6. Run the complete emulator checks before the backend deployment:

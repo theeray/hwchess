@@ -10,6 +10,9 @@ cd -- "$repo_root"
 command -v node >/dev/null || { printf '%s\n' 'Node.js 22 is required.' >&2; exit 1; }
 command -v npm >/dev/null || { printf '%s\n' 'npm is required.' >&2; exit 1; }
 
+# Keep uploads reliable in Cloud Shell; callers can opt into more parallel uploads.
+export FIREBASE_HOSTING_UPLOAD_CONCURRENCY="${FIREBASE_HOSTING_UPLOAD_CONCURRENCY:-1}"
+
 printf '%s\n' 'Building Headwaters Chess Club for hwchess.web.app…'
 npm ci
 npm run build

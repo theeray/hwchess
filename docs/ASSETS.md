@@ -11,7 +11,11 @@
 - **chess.js:** https://github.com/jhlywa/chess.js, BSD-2-Clause. License retained in `docs/licenses/chess-js.txt`.
 - **Openings:** https://github.com/lichess-org/chess-openings, CC0-1.0. Source TSV files retained in `public/openings/`; compiled to `book.json` with `scripts/build-openings.mjs`. No engine-based evaluation is implied by opening labels.
 
+- **Opening lessons:** original Headwaters explanations and practice exercises, with opening facts cross-checked against the existing CC0 Lichess dataset and linked educational references. Research and licensing notes: `docs/OPENING-SOURCES.md`.
+
 ## Factual links
+
+- Lucette statue in Hackensack: https://trailhub.com/lucette-statue-paul-bunyans-sweetheart.aspx; local context from https://www.hackensackchamber.com/visitors-center. The bot description uses the folklore term “sweetheart.”
 
 - Latest club description supplied by the user: https://r2arts.org/events/open-chess-club-kcd64
 - Headwaters: https://www.headwatersmusicandarts.org/
