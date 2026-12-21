@@ -1,3 +1,5 @@
+import {TROMPOWSKY_LESSON} from './trompowsky-lessons.js';
+
 // Original club lessons. Familiar opening moves are facts, not copied course annotations.
 // These illustrative lines are choices to understand and rehearse, not forced play or engine rankings.
 const line = (id, title, description, moves) => ({
@@ -344,6 +346,7 @@ export const OPENING_LESSONS = [
     ],
     sources: [{ label: 'Sicilian overview · Chess.com', url: 'https://www.chess.com/openings/Sicilian-Defense' }],
   },
+  TROMPOWSKY_LESSON,
 ];
 
 export const OPENING_LESSON_NOTE = exampleNote;

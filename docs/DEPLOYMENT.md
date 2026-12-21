@@ -12,6 +12,8 @@
 
 ## Publish the public website
 
+Current release scope is **free Spark Hosting only**. Keep billing disabled and do not deploy Functions, Firestore or Storage as part of this update. The Trompowsky course is static browser training and requires no account, paid service or backend activation.
+
 Use Node.js 22 and an authenticated Firebase CLI or Cloud Shell opened under the Digital Corps Google account. From an up-to-date checkout, run:
 
 ```sh
@@ -31,7 +33,7 @@ After both deployments succeed:
 
 - Open https://hwchess.web.app/#play and confirm Babe, Lucette, Paul, and Nahoy appear. Open Nahoy and play several moves to verify the model and chess engine load.
 - Check regular Sunday hours of 1–4 pm, the February 28, 2027 tournament's unchanged 1–5 pm time, and Dan Batson's name on Home and Visit.
-- Open `#learn`; check all four courses, a guided line, a practice move, a plan exercise, and the Black-side Sicilian board. Lucette's card and game page link to her Hackensack statue.
+- Open `#learn`; check all five courses, a guided line, a practice move, a plan exercise, and the Black-side Sicilian board. Open `#learn/trompowsky` and check its eight reply branches and eight plan checks. Lucette's card and game page link to her Hackensack statue.
 - Open both previous domains and verify they reach the new address. Check the root, `#visit`, and a nested calendar/asset path. The explicit root redirect handles `/`; the second redirect preserves remaining paths. Firebase's reserved `/__/*` service routes are managed by Firebase and take precedence over these redirects.
 - Reload any page that was already open. Only a successful deploy and live checks establish that the changes are published.
 

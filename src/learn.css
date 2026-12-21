@@ -6,7 +6,7 @@
 .lesson-mini-board .chess-piece{width:90%;height:90%;object-fit:contain;transform:none;filter:none;-webkit-text-stroke:0}
 .lesson-card-copy{display:flex;flex-direction:column;align-items:flex-start;padding:28px;min-width:0}
 .lesson-card-copy .eyebrow{font-size:9px;letter-spacing:.1em;margin-bottom:12px}
-.lesson-card-copy h2{font-size:34px;letter-spacing:-.035em;margin-bottom:15px}
+.lesson-card-copy h2{font-size:34px;letter-spacing:-.035em;margin-bottom:15px;overflow-wrap:anywhere}
 .lesson-card-copy p{font-size:14px;color:var(--muted)}
 .lesson-card-copy .small-text{font-size:11px;margin-top:auto}
 .lesson-card-copy .button{font-size:12px;padding:12px 15px;min-height:44px;gap:12px;width:100%;justify-content:space-between}

@@ -61,8 +61,8 @@ test('browser learning marks stay separate by lesson and ignore malformed saved 
 
 // Exercise every authored position so later curriculum edits cannot silently break a lesson.
 import {OPENING_LESSONS} from '../src/opening-lessons.js';
-test('all four opening courses contain legal annotated lines and answerable exercises for the taught color',()=>{
- assert.deepEqual(OPENING_LESSONS.map(lesson=>lesson.id),['london','english','bishops','sicilian']);
+test('every opening course contains legal annotated lines and answerable exercises for the taught color',()=>{
+ assert.deepEqual(OPENING_LESSONS.map(lesson=>lesson.id),['london','english','bishops','sicilian','trompowsky']);
  for(const lesson of OPENING_LESSONS){
   const lineIds=new Set();
   for(const line of lesson.lines){
@@ -79,4 +79,47 @@ test('all four opening courses contain legal annotated lines and answerable exer
    assert.ok(question.feedback.length>20);
   }
  }
+});
+
+test('Trompowsky covers each requested reply family with distinct choices against the knight jump',()=>{
+ const lesson=OPENING_LESSONS.find(item=>item.id==='trompowsky');
+ assert.ok(lesson);assert.equal(lesson.teachColor,'w');
+ const sequences=lesson.lines.map(line=>line.moves.map(move=>move.san));
+ const startsWith=(moves,prefix)=>prefix.every((move,index)=>moves[index]===move);
+ const start=['d4','Nf6','Bg5'];
+ for(const response of ['d5','g6','d6','e6','c5']){
+  assert.ok(sequences.some(moves=>startsWith(moves,[...start,response])),`Missing the ${response} reply family.`);
+ }
+ assert.ok(sequences.some(moves=>startsWith(moves,[...start,'Ne4'])&&moves[4]!=='Bf4'),'Show another response to the bishop attack as well as Bf4.');
+ for(const response of ['d5','c5']){
+  assert.ok(sequences.some(moves=>startsWith(moves,[...start,'Ne4','Bf4',response])),`Missing the Bf4 ${response} branch.`);
+ }
+ assert.ok(lesson.lines.length>=8);assert.ok(lesson.questions.length>=8);
+ for(const line of lesson.lines)assert.ok(lesson.questions.some(question=>question.lineId===line.id),`${line.id} needs a position-specific exercise.`);
+});
+
+test('Trompowsky practice rehearses every White move and answers from its own board',()=>{
+ const lesson=OPENING_LESSONS.find(item=>item.id==='trompowsky');
+ for(const line of lesson.lines){
+  const compiled=compileLessonLine(line),board=new Chess();let learnerMoves=0,replies=0;
+  for(let ply=0;ply<compiled.length;ply++){
+   const next=practiceStep(line,ply,lesson.teachColor);
+   assert.equal(next.kind,board.turn()==='w'?'learner':'reply');
+   const grade=gradeLessonMove(board,next.step.uci,[next.step.uci]);assert.equal(grade.correct,true);
+   if(next.kind==='learner')learnerMoves++;else replies++;
+   board.move(next.step.san,{strict:true});assert.equal(board.fen(),next.step.after);
+  }
+  assert.ok(learnerMoves>=5&&replies>=4,'Teach the continuation as well as the first bishop move.');
+  assert.equal(practiceStep(line,compiled.length,'w').kind,'complete');
+ }
+});
+
+test('Trompowsky key positions preserve the attack, queen recapture and checking-queen decisions',()=>{
+ const attack=new Chess();for(const san of ['d4','Nf6','Bg5'])attack.move(san);
+ assert.ok(attack.moves().includes('Ne4'),'The f6-knight is attacked, not pinned, in the initial Trompowsky position.');
+ attack.move('Ne4');assert.equal(attack.isAttacked('g5','b'),true);
+ const positional=new Chess();for(const san of ['d4','Nf6','Bg5','e6','Bxf6','Qxf6'])positional.move(san);
+ assert.equal(positional.get('f7')?.type,'p');assert.equal(positional.get('g7')?.type,'p');
+ const checked=new Chess();for(const san of ['d4','Nf6','Bg5','Ne4','Bf4','c5','e3','Qa5+'])checked.move(san);
+ assert.equal(checked.isCheck(),true);assert.ok(checked.moves().includes('c3'));
 });
