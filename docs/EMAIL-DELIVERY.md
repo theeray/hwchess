@@ -33,3 +33,9 @@ Verification mail uses one project-level template for administrators and ordinar
 6. Test resend and password reset separately if those flows are enabled. Delete only test accounts explicitly approved for removal.
 
 `public/firebase-config.js` currently remains null. Public Hosting publication does not configure Authentication, SMTP, membership services or administrator claims. Do not claim a signup or mail-delivery test passed while those services are disconnected.
+
+## Console inspection — December 21, 2026
+
+Authentication was initialized to expose its settings; no sign-in provider was enabled during this inspection. The project’s verification template still showed `noreply@hwchess-ad447.firebaseapp.com`. Native SMTP settings are available on the current Spark project. The requested Gmail sender, host, port 465 and SSL mode were prepared in the form, but no app password was entered and the SMTP form was not saved. Authentication, web-app configuration and membership/backend activation still require completion before an end-to-end signup test. No verification email was sent and no inbox or junk result is claimed.
+
+The earlier DC Central investigation found Microsoft quarantine despite SPF/DKIM passes and an authentication-alignment failure; retrieved history did not establish a successfully deployed Gmail sender change. Copy actual working settings only after inspecting them, not from that assumption.

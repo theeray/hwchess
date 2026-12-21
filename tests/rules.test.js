@@ -15,6 +15,22 @@ test('storage protects draft albums and hidden originals',async()=>{const bytes=
 
 test('member games and personal stats are private, and direct move/history writes are blocked',async()=>{await assertSucceeds(getDoc(doc(user('alice').firestore(),'games/game')));await assertFails(getDoc(doc(user('outsider').firestore(),'games/game')));await assertFails(getDoc(doc(anon().firestore(),'games/game')));await assertFails(setDoc(doc(user('alice').firestore(),'games/game'),{winnerUid:'alice'}));await assertFails(getDoc(doc(user('bob').firestore(),'memberStats/alice')));await assertSucceeds(getDoc(doc(user('alice').firestore(),'members/alice/practice/game')));await assertFails(getDoc(doc(user('bob').firestore(),'members/alice/practice/game')));await assertFails(getDocs(collection(anon().firestore(),'memberDirectory')));});
 
+test('club ratings and bot records stay private and every client is denied rating writes',async()=>{
+ await env.withSecurityRulesDisabled(async context=>{
+  await setDoc(doc(context.firestore(),'memberStats/alice'),{clubRating:1016,ratedGames:1},{merge:true});
+  await setDoc(doc(context.firestore(),'memberStats/alice/bots/babe'),{displayName:'Babe',wins:1,games:1});
+ });
+ for(const path of ['memberStats/alice','memberStats/alice/bots/babe','members/alice/practice/game']){
+  await assertSucceeds(getDoc(doc(user('alice').firestore(),path)));
+  await assertSucceeds(getDoc(doc(admin().firestore(),path)));
+  await assertFails(getDoc(doc(user('bob').firestore(),path)));
+  await assertFails(getDoc(doc(anon().firestore(),path)));
+  for(const context of [anon(),user('alice'),user('bob'),admin()]){
+   await assertFails(setDoc(doc(context.firestore(),path),{clubRating:9999,ratedGames:100,result:'win'},{merge:true}));
+  }
+ }
+});
+
 test('verified phone admin can read private records; an ordinary phone account or claimed number cannot',async()=>{
  const phone={phone_number:'+16505550101',firebase:{sign_in_provider:'phone'}};
  await assertSucceeds(getDoc(doc(env.authenticatedContext('phoneadmin',{...phone,admin:true}).firestore(),'members/alice')));

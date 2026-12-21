@@ -1,5 +1,6 @@
 import {hasVerifiedIdentity} from '../functions/auth-identity.js';
 import {randomId} from '../functions/engine.js';
+import {practiceOwner} from './game-history.js';
 export const session={configured:!!window.HEADWATERS_FIREBASE,user:null,member:null,verified:false,admin:false,ready:false};
 let auth,db,storage,functions,api,notify=()=>{};
 export async function initialize(onChange){notify=onChange;if(!session.configured){session.ready=true;return;}
@@ -11,6 +12,7 @@ export async function initialize(onChange){notify=onChange;if(!session.configure
  }catch(e){session.ready=true;session.error='Online services could not load. Please try again later.';notify();}
 }
 export async function call(name,data){if(!session.configured||!functions)throw new Error('Online services are not connected yet.');return (await api.httpsCallable(functions,name)(data)).data;}
+export async function saveOwnedPracticeGame(data){if(!data?.ownerUid||practiceOwner(session)!==data.ownerUid)throw new Error('Sign in with the member account that started this game.');return call('savePracticeGame',data);}
 export async function login(email,password){await api.signInWithEmailAndPassword(auth,email,password);}
 export async function signup(email,password){const {user}=await api.createUserWithEmailAndPassword(auth,email,password);await api.sendEmailVerification(user);}
 export async function resetPassword(email){await api.sendPasswordResetEmail(auth,email);}
@@ -35,7 +37,19 @@ export async function directory(){return (await api.getDocs(api.query(api.collec
 export function watchGames(onData,onError){return api.onSnapshot(api.query(api.collection(db,'games'),api.where('participantUids','array-contains',session.user.uid),api.orderBy('createdAt','desc'),api.limit(100)),s=>onData(s.docs.map(d=>({...d.data(),id:d.id}))),onError);}
 export function watchChallenges(onData,onError){return api.onSnapshot(api.query(api.collection(db,'challenges'),api.where('participantUids','array-contains',session.user.uid)),s=>onData(s.docs.map(d=>({...d.data(),id:d.id}))),onError);}
 export function watchMemberGame(id,onData,onError){return api.onSnapshot(api.doc(db,'games',id),s=>s.exists()?onData({...s.data(),id:s.id}):onError(new Error('Game not found.')),onError);}
-export async function dashboardData(){const uid=session.user.uid;const [stats,opponents,practice,games]=await Promise.all([api.getDoc(api.doc(db,'memberStats',uid)),api.getDocs(api.collection(db,'memberStats',uid,'opponents')),api.getDocs(api.query(api.collection(db,'members',uid,'practice'),api.orderBy('createdAt','desc'),api.limit(100))),api.getDocs(api.query(api.collection(db,'games'),api.where('participantUids','array-contains',uid),api.orderBy('createdAt','desc'),api.limit(100)))]);return {games:games.docs.map(d=>({...d.data(),id:d.id})),stats:stats.exists()?stats.data():{},opponents:opponents.docs.map(d=>({...d.data(),id:d.id})),practice:practice.docs.map(d=>({...d.data(),id:d.id}))};}
+export function watchDashboardStats(onData,onError){const uid=practiceOwner(session);if(!uid)throw new Error('Approved membership is required.');return api.onSnapshot(api.doc(db,'memberStats',uid),snapshot=>onData(snapshot.exists()?snapshot.data():{}),onError);}
+export async function dashboardData(){
+ const uid=practiceOwner(session);if(!uid)throw new Error('Approved membership is required to load your website record.');
+ const [stats,opponents,practice,games,bots]=await Promise.all([
+  api.getDoc(api.doc(db,'memberStats',uid)),api.getDocs(api.collection(db,'memberStats',uid,'opponents')),
+  api.getDocs(api.query(api.collection(db,'members',uid,'practice'),api.orderBy('createdAt','desc'),api.limit(100))),
+  api.getDocs(api.query(api.collection(db,'games'),api.where('participantUids','array-contains',uid),api.orderBy('createdAt','desc'),api.limit(100))),
+  api.getDocs(api.collection(db,'memberStats',uid,'bots'))
+ ]);
+ if(practiceOwner(session)!==uid)throw new Error('The signed-in account changed. Reopen your dashboard.');
+ return {uid,games:games.docs.map(d=>({...d.data(),id:d.id})),stats:stats.exists()?stats.data():{},opponents:opponents.docs.map(d=>({...d.data(),id:d.id})),practice:practice.docs.map(d=>({...d.data(),id:d.id})),bots:bots.docs.map(d=>({...d.data(),id:d.id}))};
+}
+
 
 let phoneVerifier=null,phoneConfirmation=null,phoneCooldown=0;
 export function clearPhoneChallenge(){phoneVerifier?.clear();phoneVerifier=null;phoneConfirmation=null;}

@@ -38,7 +38,7 @@ Client Firestore writes are denied. Validated callables perform all member, tour
 
 Private records are restricted to their owner, game participants, or verified admins as appropriate. Public albums and photos need explicit publication flags; newly uploaded photo metadata starts hidden. Image uploads require verified admin claims, an existing album, approved MIME types and size bounds. Originals cannot be overwritten. Public player display names should be used instead of publishing contact details.
 
-Practice results are unrated. Client-side engines can be modified by users, so their results should never be treated as trusted tournament rankings. Membership approval is not an age-verification process; operators should obtain appropriate permission for minors' accounts and published photos.
+The original release kept practice results unrated. The club-rating update below adds them to an informal website-only pool. Browser engines can be modified by users, so these results must not be treated as trusted tournament rankings. Membership approval is not an age-verification process; operators should obtain appropriate permission for minors' accounts and published photos.
 
 ## Opening lessons and weekly hours update — December 21, 2026
 
@@ -48,3 +48,11 @@ Practice results are unrated. Client-side engines can be modified by users, so t
 - Weekly Sundays are 1–4 pm. The February 28, 2027 tournament remains 1–5 pm, including its calendar end time.
 - The cloud browser could not reach the local preview; these component checks do not claim a visual browser test or a live deployment.
 - Email sender configuration and actual inbox/junk placement are separate outstanding production checks; source or Hosting validation alone does not prove mail delivery.
+
+## Website ratings update — December 21, 2026
+
+- All 79 unit/domain tests passed locally, including nine rating tests and nine ownership/history/retry tests. The production build passed.
+- Rating coverage checks Elo outcomes for both sides and all four bots, zero-sum member changes, provisional status, legacy lifetime totals, standard-start replay, derived checkmate/draw/resignation results, custom-position rejection, post-terminal moves and game-size limits.
+- History coverage checks original-account ownership, guest isolation, multiple pending results, retention beyond the display limit, stable-ID retries, in-flight deduplication, account changes and late responses.
+- Emulator scenarios were added for concurrent duplicate bot saves, different simultaneous results sharing a rating, repeated member completion, both players’ stored changes, draws, invalid payloads and legacy no-rerating. Rule tests keep rating and per-bot statistics private and reject direct writes by every client, including admins. Their execution is recorded by GitHub Actions for this update.
+- These checks do not establish a production deployment, real-account access, anti-cheat verification or email delivery. Firebase configuration remains null and production backend activation is outstanding.

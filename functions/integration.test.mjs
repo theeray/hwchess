@@ -1,8 +1,10 @@
 import test,{before,after} from 'node:test';import assert from 'node:assert/strict';
 import {initializeApp as adminApp,deleteApp as deleteAdmin,getApp as getAdminApp} from 'firebase-admin/app';import {getAuth as adminAuth} from 'firebase-admin/auth';import {getFirestore as adminDb} from 'firebase-admin/firestore';
 import {initializeApp,deleteApp} from 'firebase/app';import {getAuth,connectAuthEmulator,signInWithEmailAndPassword} from 'firebase/auth';import {getFunctions,connectFunctionsEmulator,httpsCallable} from 'firebase/functions';
+import {createGame} from './game-core.js';
+import {START_RATING,RATING_K,PROVISIONAL_GAMES,BOT_RATINGS,eloChange} from './ratings.js';
 const projectId='demo-headwaters';let trusted,handlers;const direct=process.env.HCC_DIRECT_CALLS==='1';const clients={};
-before(async()=>{assert.match(process.env.FIRESTORE_EMULATOR_HOST||'',/^(127\.0\.0\.1|localhost):\d+$/);assert.ok(process.env.FIREBASE_AUTH_EMULATOR_HOST);const cleared=await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/${projectId}/databases/(default)/documents`,{method:'DELETE'});assert.equal(cleared.ok,true);trusted=adminApp({projectId},'integration-admin');if(direct)handlers=await import('./index.js');const au=adminAuth(trusted);for(const uid of ['director','alice','bob','pending','profile','nonmember','unverified']){const email=`${uid}@example.invalid`,password='Testing-only-passphrase-493';try{await au.createUser({uid,email,password,emailVerified:uid!=='unverified'});}catch{}if(uid==='director')await au.setCustomUserClaims(uid,{admin:true});const app=initializeApp({projectId,apiKey:'fake-api-key',authDomain:`${projectId}.firebaseapp.com`},uid);const auth=getAuth(app);connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});await signInWithEmailAndPassword(auth,email,password);const functions=getFunctions(app,'us-central1');connectFunctionsEmulator(functions,'127.0.0.1',5001);clients[uid]={app,call:async(name,data)=>{if(!direct)return (await httpsCallable(functions,name,{timeout:15000})(data)).data;const token=await au.verifyIdToken(await auth.currentUser.getIdToken());return handlers[name].run({data,auth:{uid:token.uid,token}});}};} });
+before(async()=>{assert.match(process.env.FIRESTORE_EMULATOR_HOST||'',/^(127\.0\.0\.1|localhost):\d+$/);assert.ok(process.env.FIREBASE_AUTH_EMULATOR_HOST);const cleared=await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/${projectId}/databases/(default)/documents`,{method:'DELETE'});assert.equal(cleared.ok,true);trusted=adminApp({projectId},'integration-admin');if(direct)handlers=await import('./index.js');const au=adminAuth(trusted);for(const uid of ['director','alice','bob','pending','profile','nonmember','unverified','ratinga','ratingb']){const email=`${uid}@example.invalid`,password='Testing-only-passphrase-493';try{await au.createUser({uid,email,password,emailVerified:uid!=='unverified'});}catch{}if(uid==='director')await au.setCustomUserClaims(uid,{admin:true});const app=initializeApp({projectId,apiKey:'fake-api-key',authDomain:`${projectId}.firebaseapp.com`},uid);const auth=getAuth(app);connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});await signInWithEmailAndPassword(auth,email,password);const functions=getFunctions(app,'us-central1');connectFunctionsEmulator(functions,'127.0.0.1',5001);clients[uid]={app,call:async(name,data)=>{if(!direct)return (await httpsCallable(functions,name,{timeout:15000})(data)).data;const token=await au.verifyIdToken(await auth.currentUser.getIdToken());return handlers[name].run({data,auth:{uid:token.uid,token}});}};} });
 after(async()=>{await Promise.all(Object.values(clients).map(c=>deleteApp(c.app)));await adminDb(trusted).terminate();await deleteAdmin(trusted);if(direct){await adminDb(getAdminApp()).terminate();await deleteAdmin(getAdminApp());}});
 test('membership approvals, randomized brackets, safe corrections, albums, member chess and idempotent stats',{timeout:45000},async()=>{
  const db=adminDb(trusted),director=clients.director;
@@ -42,7 +44,7 @@ test('membership approvals, randomized brackets, safe corrections, albums, membe
  assert.equal((await db.doc(`memberStats/${g.blackUid}/opponents/${g.whiteUid}`).get()).data().losses,1);
  await assert.rejects(black.call('playMemberMove',{id:gameId,revision:2,action:{type:'resign'}}));
  assert.equal((await db.doc(`memberStats/${g.whiteUid}`).get()).data().memberWins,1);
- const practice={id:'practice-one',bot:'paul',pgn:'1. f3 e5 2. g4 Qh4#',humanColor:'w',resigned:false,opening:'King’s Pawn Game'};
+ const practice={id:'practice-one',ownerUid:'alice',bot:'paul',pgn:'1. f3 e5 2. g4 Qh4#',humanColor:'w',resigned:false,opening:'King’s Pawn Game'};
  await clients.alice.call('savePracticeGame',practice);await clients.alice.call('savePracticeGame',practice);
  assert.equal((await db.doc('memberStats/alice').get()).data().practiceGames,1);
  await assert.rejects(clients.alice.call('savePracticeGame',{...practice,id:'practice-two',pgn:'1. e4'}));
@@ -134,4 +136,108 @@ test('optional Chess.com profiles stay owner-editable and shared only after appr
  // The caller identity is taken from Auth; an administrator cannot edit another member through this endpoint.
  await assert.rejects(director.call('updateMemberProfile',{uid:'profile',chessComProfile:first}));
  assert.equal((await read(memberRef)).chessComProfile,next);
+});
+
+test('club ratings settle valid results exactly once and serialize concurrent finishes',{timeout:60000},async()=>{
+ const db=adminDb(trusted),a=clients.ratinga,b=clients.ratingb;
+ const read=async path=>(await db.doc(path).get()).data();
+ const stats=uid=>read(`memberStats/${uid}`);
+ for(const uid of ['ratinga','ratingb']){
+  await clients[uid].call('applyForMembership',{displayName:uid,level:'Intermediate',consent:true});
+  await clients.director.call('reviewMember',{uid,status:'approved'});
+ }
+ const checkRating=(rating,before,opponentBefore,score,games)=>{
+  const expected=eloChange(before,opponentBefore,score);
+  for(const key of ['before','after','delta','score','k'])assert.equal(rating[key],expected[key],`Rating ${key} must come from the server formula.`);
+  assert.ok(Math.abs(rating.expected-expected.expected)<1e-12,'Expected scores must follow the Elo formula.');
+  assert.equal(rating.k,RATING_K);assert.equal(rating.opponentBefore,opponentBefore);
+  assert.equal(rating.games,games);assert.equal(rating.provisional,games<PROVISIONAL_GAMES);
+ };
+ const base={ownerUid:'ratinga',bot:'paul',pgn:'1. f3 e5 2. g4 Qh4#',humanColor:'w',resigned:false,opening:'King’s Pawn Game'};
+ const save=data=>a.call('savePracticeGame',data);
+ const first={...base,id:'rating-duplicate'};
+ const duplicates=await Promise.all([save(first),save(first)]);
+ assert.equal(duplicates.filter(result=>result.alreadySaved===false).length,1);
+ assert.equal(duplicates.filter(result=>result.alreadySaved===true).length,1);
+ assert.ok(duplicates.every(result=>result.saved===true&&result.rated===true&&result.result==='loss'));
+ assert.deepEqual(duplicates[0].rating,duplicates[1].rating);
+ checkRating(duplicates[0].rating,START_RATING,BOT_RATINGS.paul,0,1);
+ let current=await stats('ratinga');
+ assert.equal(current.ratedGames,1);assert.equal(current.totalGames,1);assert.equal(current.practiceGames,1);assert.equal(current.totalLosses,1);
+ const storedFirst=await read('members/ratinga/practice/rating-duplicate');
+ assert.equal(storedFirst.kind,'club-practice');assert.equal(storedFirst.rated,true);assert.equal(storedFirst.result,'loss');assert.equal(storedFirst.reason,'checkmate');
+ assert.deepEqual(storedFirst.rating,duplicates[0].rating);assert.ok(storedFirst.completedAtMs>0);assert.ok(storedFirst.ratedAt);
+ const altered=await save({...first,bot:'babe',humanColor:'b'});
+ assert.equal(altered.alreadySaved,true);assert.equal(altered.result,'loss');assert.deepEqual(altered.rating,storedFirst.rating);
+ assert.equal((await stats('ratinga')).ratedGames,1);
+
+ // The two independent transactions contend for the same player's current rating.
+ const beforeConcurrent=current.clubRating;
+ const independent=[{...base,id:'rating-parallel-a',bot:'lucette',humanColor:'b',resigned:true},{...base,id:'rating-parallel-b',bot:'babe',humanColor:'b'}];
+ const replies=await Promise.all(independent.map(save));
+ assert.ok(replies.every(result=>result.saved===true&&!result.alreadySaved&&result.result==='win'));
+ const records=await Promise.all(independent.map(game=>read(`members/ratinga/practice/${game.id}`)));
+ records.sort((left,right)=>left.rating.games-right.rating.games);
+ assert.deepEqual(records.map(record=>record.rating.games),[2,3]);
+ checkRating(records[0].rating,beforeConcurrent,BOT_RATINGS[records[0].bot],1,2);
+ checkRating(records[1].rating,records[0].rating.after,BOT_RATINGS[records[1].bot],1,3);
+ current=await stats('ratinga');assert.equal(current.clubRating,records[1].rating.after);assert.equal(current.ratedGames,3);assert.equal(current.totalGames,3);assert.equal(current.totalWins,2);assert.equal(current.totalLosses,1);
+
+ const draw=await save({...base,id:'rating-practice-draw',pgn:'1. Nf3 Nf6 2. Ng1 Ng8 3. Nf3 Nf6 4. Ng1 Ng8'});
+ assert.equal(draw.result,'draw');checkRating(draw.rating,current.clubRating,BOT_RATINGS.paul,0.5,4);
+ const resignation=await save({...base,id:'rating-practice-resignation',bot:'nahoy',pgn:'1. e4',resigned:true});
+ assert.equal(resignation.result,'loss');assert.equal(resignation.reason,'resignation');checkRating(resignation.rating,draw.rating.after,BOT_RATINGS.nahoy,0,5);
+ const whiteMate=await save({...base,id:'rating-white-checkmate',pgn:'1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7#',humanColor:'b'});
+ assert.equal(whiteMate.result,'loss');assert.equal(whiteMate.reason,'checkmate');checkRating(whiteMate.rating,resignation.rating.after,BOT_RATINGS.paul,0,6);
+ current=await stats('ratinga');assert.equal(current.ratedGames,6);assert.equal(current.practiceGames,6);assert.equal(current.totalGames,6);assert.equal(current.totalWins,2);assert.equal(current.totalLosses,3);assert.equal(current.totalDraws,1);
+
+ const gameRef=db.doc('games/rating-member-finish');
+ await gameRef.set(createGame({id:gameRef.id,whiteUid:'ratinga',blackUid:'ratingb',whiteName:'Rating A',blackName:'Rating B',mode:'untimed'},Date.now()));
+ await a.call('playMemberMove',{id:gameRef.id,revision:0,action:{type:'move',uci:'e2e4'}});
+ const finishes=await Promise.allSettled([b.call('playMemberMove',{id:gameRef.id,revision:1,action:{type:'resign'}}),b.call('playMemberMove',{id:gameRef.id,revision:1,action:{type:'resign'}})]);
+ assert.equal(finishes.filter(result=>result.status==='fulfilled').length,1);assert.equal(finishes.filter(result=>result.status==='rejected').length,1);
+ const finished=await read(gameRef.path),afterA=await stats('ratinga'),afterB=await stats('ratingb');
+ assert.equal(finished.status,'completed');assert.equal(finished.rated,true);assert.equal(finished.winnerUid,'ratinga');
+ checkRating(finished.ratingChanges.ratinga,current.clubRating,START_RATING,1,7);
+ checkRating(finished.ratingChanges.ratingb,START_RATING,current.clubRating,0,1);
+ assert.equal(finished.ratingChanges.ratinga.opponentAfter,finished.ratingChanges.ratingb.after);
+ assert.equal(finished.ratingChanges.ratingb.opponentAfter,finished.ratingChanges.ratinga.after);
+ assert.equal(afterA.clubRating,finished.ratingChanges.ratinga.after);assert.equal(afterB.clubRating,finished.ratingChanges.ratingb.after);
+ assert.equal(afterA.ratedGames,7);assert.equal(afterA.totalGames,7);assert.equal(afterA.totalWins,3);assert.equal(afterB.ratedGames,1);assert.equal(afterB.totalGames,1);assert.equal(afterB.totalLosses,1);
+ for(const revision of [1,2])await assert.rejects(b.call('playMemberMove',{id:gameRef.id,revision,action:{type:'resign'}}));
+ assert.deepEqual(await stats('ratinga'),afterA);assert.deepEqual(await stats('ratingb'),afterB);
+
+ const drawRef=db.doc('games/rating-member-draw');
+ await drawRef.set(createGame({id:drawRef.id,whiteUid:'ratinga',blackUid:'ratingb',whiteName:'Rating A',blackName:'Rating B',mode:'untimed'},Date.now()));
+ await a.call('playMemberMove',{id:drawRef.id,revision:0,action:{type:'offerDraw'}});
+ await b.call('playMemberMove',{id:drawRef.id,revision:1,action:{type:'acceptDraw'}});
+ const agreed=await read(drawRef.path);
+ assert.equal(agreed.winnerUid,null);checkRating(agreed.ratingChanges.ratinga,afterA.clubRating,afterB.clubRating,0.5,8);checkRating(agreed.ratingChanges.ratingb,afterB.clubRating,afterA.clubRating,0.5,2);
+ current=await stats('ratinga');assert.equal(current.totalGames,8);assert.equal(current.ratedGames,8);assert.equal(current.totalWins,3);assert.equal(current.totalLosses,3);assert.equal(current.totalDraws,2);
+ assert.equal((await stats('ratingb')).totalDraws,1);
+
+ const beforeRejected=current,withoutOwner={...base};delete withoutOwner.ownerUid;
+ const invalid=[
+  {...base,id:'rating-client-result',result:'win'},
+  {...base,id:'rating-client-rating',rating:{after:9999}},
+  {...base,id:'rating-client-rated',rated:true},
+  {...base,id:'rating-wrong-owner',ownerUid:'ratingb'},
+  {...withoutOwner,id:'rating-missing-owner'},
+  {...base,id:'rating-unknown-bot',bot:'unknown'},
+  {...base,id:'rating-nonterminal',pgn:'1. e4'},
+  {...base,id:'rating-custom-fen',pgn:'[SetUp "1"]\n[FEN "7k/P7/7K/8/8/8/8/8 w - - 0 1"]\n\n1. a8=Q#'},
+  {...base,id:'rating-setup-header',pgn:'[SetUp "1"]\n\n1. f3 e5 2. g4 Qh4#'},
+  {...base,id:'rating-variant',pgn:'[Variant "Chess960"]\n\n1. f3 e5 2. g4 Qh4#'}
+ ];
+ for(const data of invalid){await assert.rejects(save(data));assert.equal((await db.doc(`members/ratinga/practice/${data.id}`).get()).exists,false);}
+ await assert.rejects(clients.pending.call('savePracticeGame',{...base,ownerUid:'pending',id:'rating-pending'}));
+ await assert.rejects(clients.unverified.call('savePracticeGame',{...base,ownerUid:'unverified',id:'rating-unverified'}));
+ assert.deepEqual(await stats('ratinga'),beforeRejected);
+
+ const legacyRef=db.doc('members/ratinga/practice/rating-legacy');
+ await legacyRef.set({bot:'paul',pgn:base.pgn,humanColor:'w',result:'loss',opening:'Old unrated game',kind:'unrated-practice'});
+ const legacy=await save({...base,id:'rating-legacy'});
+ assert.equal(legacy.saved,true);assert.equal(legacy.alreadySaved,true);assert.equal(legacy.rated,false);assert.equal(legacy.rating,null);
+ assert.equal((await read(legacyRef.path)).kind,'unrated-practice');assert.equal((await read(legacyRef.path)).rated,undefined);
+ assert.deepEqual(await stats('ratinga'),beforeRejected);
 });

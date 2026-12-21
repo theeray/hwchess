@@ -22,7 +22,7 @@ Real account registration, member play, administrator controls, and persistent r
 - Interactive London System, English, Bishop’s Opening, and Sicilian lessons at `#learn`: original move explanations, three example lines per opening, practice for your side, plan checks, and browser-only completion marks. See [lesson sources](docs/OPENING-SOURCES.md).
 - 3,865 named opening lines from Lichess. Possibilities narrow by move sequence; recognized transpositions and out-of-book positions are identified.
 - Approved-member challenges: blitz 3+2, rapid 10+5, untimed, or 14 days **per move**. Server-validated moves and clocks, realtime game views, draw offers and resignation.
-- Member and computer statistics kept separately; head-to-head records; PGN downloads; opening suggestions and step-through lessons based on first moves.
+- One private Headwaters website rating for approved members, with completed member and computer games both counting. Overall, member, computer and per-opponent records; dated game history and rating changes; PGN downloads and opening suggestions. The first ten rated games are marked provisional. See [club ratings](docs/RATINGS.md).
 
 ## Run locally
 
@@ -54,7 +54,7 @@ The helper installs dependencies, builds the website, and publishes only Hosting
 
 ## Practical limits
 
-Swiss uses a club pairing system, not a certified FIDE Dutch implementation; its tiebreaks do not use FIDE virtual-opponent adjustments. Correspondence is 14 days per move. Challenges appear inside the app; email/push reminders are not enabled. A timeout is settled when a player submits a move or checks timeout. Computer results are self-reported, validated as finished legal games, and explicitly unrated. Opening suggestions are repertoire suggestions, not a full engine analysis or mistake review. Browser-only history lasts for the current browser session; approved members can sync completed games. Administrative list views are currently bounded to 300 records and album views to 500 photos.
+Swiss uses a club pairing system, not a certified FIDE Dutch implementation; its tiebreaks do not use FIDE virtual-opponent adjustments. Correspondence is 14 days per move. Challenges appear inside the app; email/push reminders are not enabled. A timeout is settled when a player submits a move or checks timeout. Computer results are submitted by the browser and validated for standard-start legal completed play; they count toward this website’s informal club rating. Bot reference ratings are calibration settings, not measured US Chess or Chess.com ratings. These records are not anti-cheat-certified tournament results. Opening suggestions are repertoire suggestions, not a full engine analysis or mistake review. Browser-only history lasts for the current browser session; approved members can sync completed games. Administrative list views are currently bounded to 300 records and album views to 500 photos.
 
 The tournament desk is available at `#desk`. With the backend disconnected, it is clearly marked as a browser-session demo and does not publish club records. With a verified admin and configured backend, it opens independent live tournaments. Backend format/action changes require redeploying the Functions code as well as Hosting.
 
