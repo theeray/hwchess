@@ -5,7 +5,7 @@
 - Source: https://github.com/theeray/hwchess.
 - Firebase project: **hwchess-ad447**, managed with the Digital Corps Google account.
 - Primary Hosting destination: https://hwchess.web.app, site ID **hwchess**, created on December 21, 2026.
-- Previous addresses: https://hwchess-ad447.web.app and https://hwchess-ad447.firebaseapp.com. The deployment helper replaces their Hosting content with permanent redirects after the new club site publishes successfully.
+- Previous addresses: https://hwchess-ad447.web.app and https://hwchess-ad447.firebaseapp.com already redirect to the primary site. The optional `scripts/deploy-hosting.sh` helper refreshes those redirects after the club site publishes successfully.
 - A commit in GitHub does not publish the website. A successful Hosting deployment is required for source changes to reach either site.
 - `public/firebase-config.js` currently sets `window.HEADWATERS_FIREBASE = null`. Registration, cloud records, and administrator controls remain disconnected until the backend is configured and deployed.
 - Authorized administrators pending activation and access verification: **Eric Carlson, Dan Batson, Yohan, and Chris Maloney**. Keep their personal sign-in contacts out of this public repository.
@@ -46,43 +46,31 @@ Open Cloud Shell using **digitalcorps.bsu@gmail.com**. The account that opens Cl
 
 Google manages Cloud Shell authorization; approve its authorization prompt if shown. `firebase login:list` lists separately stored Firebase CLI accounts only. An empty list does not mean Cloud Shell's managed credentials are unavailable.
 
-Paste the following block into the working terminal:
+At a normal `$` terminal prompt, copy and paste this entire single line. Visual wrapping on a phone is expected:
 
 ```bash
-(
-  nvm install 24 || exit
-  nvm use 24 || exit
-  set -e
-  hwchess_publish_dir="$(mktemp -d "$HOME/hwchess-publish.XXXXXX")"
-  git clone --depth 1 --branch main https://github.com/theeray/hwchess.git "$hwchess_publish_dir"
-  cd "$hwchess_publish_dir"
-  npm ci --include=dev
-  npm exec -- firebase hosting:sites:list --project hwchess-ad447
-  FIREBASE_HOSTING_UPLOAD_CONCURRENCY=1 npm run deploy:public
-)
+( hwchess_runner="$(mktemp /tmp/hwchess-run.XXXXXX)" && curl -fsSL --retry 3 https://raw.githubusercontent.com/theeray/hwchess/main/scripts/deploy-cloud-shell.sh -o "$hwchess_runner" && bash "$hwchess_runner" )
 ```
 
-The first Firebase request checks access to the intended project's Hosting sites using the installed CLI. A failed check stops the block before deploying. The block creates a fresh checkout without deleting or overwriting existing work.
+This downloads the repository's [`scripts/deploy-cloud-shell.sh`](../scripts/deploy-cloud-shell.sh) helper into a private temporary file before running it. The helper downloads official Node.js **v24.24.0** for Linux x64 or arm64 and verifies its exact archive entry against that release's official `SHASUMS256.txt` before extraction. Node, the npm cache, and a fresh `main` checkout all stay in a new private `/tmp` directory. It does not use NVM, install tools into HOME, change PREFIX or npm configuration, delete caches, or overwrite existing source work. The existing authentication environment is inherited.
+
+The helper installs root development dependencies from the lockfile, checks access to the intended project's Hosting sites using the local locked Firebase CLI, then builds and publishes only `hosting:club`, with one upload at a time. A failed download, checksum, install, access check, or build stops the helper. It does not refresh legacy redirects or deploy backend services.
 
 Keep the terminal open until it prints **Deploy complete!** and **Hosting URL: https://hwchess.web.app**. A site listing proves access to read the Hosting sites; only successful deployment output and live checks confirm publication.
 
-If access is denied, check `gcloud auth list` and `npx -y firebase-tools@16.0.1 login:list`. Do not assume changing the active gcloud account changed Firebase's default credentials. Reopen Cloud Shell with the Digital Corps Google account or authenticate the Firebase CLI explicitly.
+If the prompt is `>` instead of `$`, the shell is waiting for an incomplete command. Send **Ctrl+C** once to cancel that incomplete paste, wait for the normal `$` prompt, then paste the complete single line above. Ctrl+C cancels a command; it does not copy text.
 
-Google's references: [Cloud Shell in the Firebase console](https://firebase.google.com/docs/cloud-shell), [default credentials in cloud development environments](https://cloud.google.com/docs/authentication/set-up-adc-cloud-dev-environment), and [multiple Hosting sites](https://firebase.google.com/docs/hosting/multisites).
+The temporary files disappear when the Cloud Shell VM ends. A later publication downloads a fresh copy again. This avoids consuming HOME's limited persistent storage without removing existing files. If a storage error remains, inspect `df -h "$HOME" /tmp` and `df -i "$HOME" /tmp`; both full storage and exhausted inodes can prevent writes. Do not delete credentials or existing projects to retry this helper.
+
+If access is denied, check `gcloud auth list` and reopen Cloud Shell with the Digital Corps Google account. Do not assume changing the active gcloud account changed Firebase's default credentials. The helper does not start a new login or change accounts.
+
+References: [Cloud Shell in the Firebase console](https://firebase.google.com/docs/cloud-shell), [default credentials in cloud development environments](https://cloud.google.com/docs/authentication/set-up-adc-cloud-dev-environment), [Cloud Shell temporary and persistent storage](https://docs.cloud.google.com/shell/docs/how-cloud-shell-works), [storage limits and recovery](https://docs.cloud.google.com/shell/docs/quotas-limits), [multiple Hosting sites](https://firebase.google.com/docs/hosting/multisites), and [the pinned official Node.js release](https://nodejs.org/dist/v24.24.0/).
 
 ### Publish from an iPhone
 
 Install Google's [Google Cloud iPhone app](https://apps.apple.com/us/app/google-cloud/id1005120814). Sign in with **digitalcorps.bsu@gmail.com**, select **hwchess / hwchess-ad447**, then tap the **Cloud Shell (`>_`) icon** beside the profile picture. Google documents this terminal in its [mobile app guide](https://support.google.com/cloud/answer/6143581?hl=en).
 
-Use the same Cloud Shell deployment block above. The initial site-access check will stop on an authentication error.
-
-If explicit Firebase CLI authentication is needed, run:
-
-```bash
-npx -y firebase-tools@16.0.1 login --no-localhost
-```
-
-Open the fresh link from that still-running attempt, select the Digital Corps account, and enter the resulting code directly at the waiting terminal prompt. **Ctrl+C cancels the login; it does not copy the link.** Do not paste a code at a normal `$` shell prompt or into chat. If another Firebase account is already stored, use `login:add --no-localhost` to add Digital Corps, then select the stored account with `login:use digitalcorps.bsu@gmail.com`. Do not use `login:use` when no Firebase CLI account is stored.
+Use the same single-line Cloud Shell command above. Copy the whole line with the code block's copy control, paste it once into the terminal, then press Return. If an earlier partial paste left a `>` prompt, cancel it with Ctrl+C before pasting. The site-access check stops on an authentication error.
 
 This deploys the public website; the old-address redirects remain in place. Membership applications, editable Chess.com profile links, member sharing, and live Swiss administration still require the separate backend activation below. The current null Firebase configuration keeps those services disconnected; a successful Hosting deployment alone does not activate them.
 

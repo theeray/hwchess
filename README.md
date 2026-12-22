@@ -10,7 +10,7 @@ Real account registration, member play, administrator controls, and persistent r
 
 ## Included
 
-- Babe the Blue Knight branding; red and blue chessboards with the rounded traditional pieces requested in the latest reference.
+- Babe the Blue Knight branding; white and black chessboards with the rounded traditional pieces requested in the latest reference.
 - Sundays 1–4 pm, led by Dan Batson at Headwaters Performance Hall; equipment provided and all levels welcome.
 - February 28, 2027 tournament, 1–5 pm Central, with a calendar download. Entry fees and tournament time controls remain unannounced.
 - TAD website sponsorship and Headwaters space sponsorship. Watermark is held pending approval.
@@ -18,7 +18,7 @@ Real account registration, member play, administrator controls, and persistent r
 - Email/password or SMS-code accounts, verified-identity applications, administrator approval, and private membership records.
 - Per-division single-elimination or club Swiss tournaments for 2–128 entrants; independent rosters, automatic byes, results and CSV export. Open up to eight tournaments together in the tournament desk. Swiss uses 1/½/0 scoring, score-based pairings without repeat opponents, explicit next-round pairing, and Buchholz/Sonneborn–Berger standings; it is not a certified FIDE Dutch system. Elimination draws replay with colors switched; Swiss draws stand. Corrections clear dependent later rounds.
 - Administrator albums with retained originals, optimized previews, captions, alt text, ordering, and separate album/photo visibility. Newly uploaded photos start hidden.
-- Computer opponents: choose White or Black against Babe easy, relaxed Lucette intermediate, Paul advanced, or Nahoy. Nahoy follows Yoham_123’s recorded choices from the rolling past year, then uses Stockfish's 1,760 engine target off script. Explicit queen/rook/bishop/knight promotion, castling, en passant, checkmate and draws. The lighter blue board improves dark-piece visibility. See [Nahoy](docs/NAHOY.md) for its training window, refresh command, data, and limits.
+- Computer opponents: choose White or Black against Babe easy, relaxed Lucette intermediate, Paul advanced, or Nahoy. Nahoy follows Yoham_123’s recorded choices from the rolling past year, then uses Stockfish's 1,760 engine target off script. Explicit queen/rook/bishop/knight promotion, castling, en passant, checkmate and draws. The board uses white squares in place of blue and black squares in place of red, with a light corner on the right. See [Nahoy](docs/NAHOY.md) for its training window, refresh command, data, and limits.
 - Interactive London System, English, Bishop’s Opening, Sicilian, and Trompowsky lessons at `#learn`: original move explanations, practice for your side, plan checks, and browser-only completion marks. The Trompowsky course covers eight branches, including the seven reply families in the supplied book contents, with its own explanations and exercises. See [lesson sources](docs/OPENING-SOURCES.md).
 - 3,865 named opening lines from Lichess. Possibilities narrow by move sequence; recognized transpositions and out-of-book positions are identified.
 - Approved-member challenges: choose your White or Black pieces and blitz 3+2, rapid 10+5, untimed, or 14 days **per move**. The invitation shows each player's color before acceptance. Server-validated moves and clocks, realtime game views, draw offers and resignation. Existing invitations without a color choice retain their original random-color acceptance behavior.
